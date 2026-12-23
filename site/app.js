@@ -49,6 +49,8 @@ const say = (t) => ($("status").textContent = t);
 // Large files wait until the first map is on screen
 const once = (f) => { let w; return () => (w ||= f().catch((e) => { w = null; throw e; })); };
 const engine = once(() => Promise.all([load("transit"), load("cycle")]).then(([a, b]) => (net = { t: Engine.loadTransit(a), c: Engine.loadCycle(b) })));
+let photos = null, HITS = [], VIEW = null, peeking = null;
+const photoData = once(() => load("photos").then((p) => (photos = p)));
 const placeData = once(() => load("places").then((p) => (places = p)));
 const hallData = once(() => load("halls").then((h) => (halls = h)));
 const railData = once(() => load("rail").then((r) => (B.rail = r)));
@@ -122,13 +124,14 @@ function base() {
   const line = (d, c, w, x = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" ${x}/>`, minor = path(B.roads.minor), main = path(B.roads.main), water = path(B.water, 1) + path(B.holes, 1);
   $("map").innerHTML = `<path d="${path(B.green, 1)}" fill="var(--park)"/><g id="hx">${D.cells.map((c) => `<polygon class="hx" data-i="${c.i}" points="${hex(c)}"/>`).join("")}</g><g pointer-events="none"><path d="${water}" fill="var(--sea)" fill-rule="evenodd"/>${line(path(B.canals), "var(--sea)", 3)}<g id="roads">${line(minor, "var(--edge)", 2.6, 'opacity=".5"')}${line(main, "var(--edge)", 4, 'opacity=".6"')}${line(minor, "var(--road)", 1.4, 'opacity=".9"')}${line(main, "var(--road)", 2.4)}</g></g>`;
   $("over").innerHTML = '<g id="lines"></g><g id="route"></g><g id="dots"></g><g id="labels"></g><g id="houses"></g><g id="tags"></g>';
-  $("hx").onclick = (e) => { const i = e.target.dataset.i; if (i && !moved) { hall = null; pick = D.cells[i]; paint(); detail(); } };
+  $("hx").onclick = (e) => { const i = e.target.dataset.i; if (i && !moved) { hall = null; pick = D.cells[i]; paint(); detail(); view(); } };
   $("over").onclick = (e) => { const h = e.target.closest(".hall"); if (h && !moved) showHall(+h.dataset.h); };
 }
 let unit = 1, frame = 0;
 function view() {
   const s = $("map"), w = s.clientWidth, h = s.clientHeight; if (!w || !T) return;
   const k = Math.min(w, h) / (1900 / Z.k); unit = 1 / k;
+  const seen = [Z.x, Z.y, Z.k, w].join(); if (peeking && VIEW != seen) hidePeek(); VIEW = seen; HITS = [];
   const box = [Z.x - w / k / 2, Z.y - h / k / 2, w / k, h / k]; for (const i of ["map", "over"]) $(i).setAttribute("viewBox", box.join(" "));
   const inside = (x, y) => px(x) > box[0] && px(x) < box[0] + box[2] && py(y) > box[1] && py(y) < box[1] + box[3];
   const taken = [], text = (x, y, n, cls = "", dy = 0) => {
@@ -165,7 +168,7 @@ function amenities(box, k, w, h) {
   const all = []; for (let i = 0, more = true; more; i++) { more = false; for (const l of lists) if (l[i]) { all.push(l[i]); more = true; } }
   if (pick) all.sort((a, b) => b[2] - a[2]);
   const dots = [], icons = [];
-  for (const [kind, p, close] of all) { const cell = Math.round((px(p[3]) * k) / size) + "|" + Math.round((py(p[2]) * k) / size), item = [kind, (px(p[3]) - box[0]) * k, (py(p[2]) - box[1]) * k, pick && !close ? 0.16 : 1]; if (used.has(cell)) dots.push(item); else { used.add(cell); icons.push(item); } }
+  for (const [kind, p, close] of all) { const cell = Math.round((px(p[3]) * k) / size) + "|" + Math.round((py(p[2]) * k) / size), free = !used.has(cell), item = [kind, (px(p[3]) - box[0]) * k, (py(p[2]) - box[1]) * k, pick && !close ? 0.16 : 1]; HITS.push([px(p[3]), py(p[2]), free ? 13 : 5, kind, p, !pick || close]); if (free) { used.add(cell); icons.push(item); } else dots.push(item); }
   g.fillStyle = ring; for (const [, x, y, a] of dots) { g.globalAlpha = a * 0.65; g.beginPath(); g.arc(x, y, 1.9, 0, 7); g.fill(); }
   for (const [kind, x, y, a] of icons) { const i = sprite(kind); g.globalAlpha = a; if (i.complete && i.naturalWidth) g.drawImage(i, x - 11, y - 11, 22, 22); }
 }
@@ -173,10 +176,42 @@ function amenities(box, k, w, h) {
 function sceneMap(g, box, k, w, h) {
   const at = (lon, lat) => [(px(lon) - box[0]) * k, (py(lat) - box[1]) * k], inside = ([x, y]) => x > -9 && y > -9 && x < w + 9 && y < h + 9, r = clamp((k - 0.5) / 2) * 3 + 2;
   g.lineWidth = 1.3; g.fillStyle = colour("ink"); g.strokeStyle = colour("panel");
-  for (const p of spots(S.scene)) { const q = at(p[3], p[2]); if (!inside(q)) continue; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke(); }
+  for (const p of spots(S.scene)) { const q = at(p[3], p[2]); if (!inside(q)) continue; HITS.push([px(p[3]), py(p[2]), r + 4, S.scene, p, true]); g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke(); }
   if (2 * R * k < 46) return;
   g.font = "900 14px Nunito, sans-serif"; g.textAlign = "center"; g.lineWidth = 4; g.lineJoin = "round";
   for (const c of D.cells) { const q = at(c.x, c.y); if (c.p || c.few || !inside(q)) continue; g.strokeText(c[S.scene][0], q[0], q[1] + 5); g.fillText(c[S.scene][0], q[0], q[1] + 5); }
+}
+// Card of one place: pass over an icon to see it, press the icon to keep it open
+const ONE = { coffee: "Coffee shop", cafe: "Café", pub: "Pub or bar", library: "Library", books: "Bookshop", restaurant: "Restaurant", bakery: "Bakery", cinema: "Cinema", stage: "Theatre or music", museum: "Museum or gallery", records: "Record shop", green: "Park", park: "Park", listed: "Listed park", mypark: "Park", climbing: "Climbing", gym: "Gym", pool: "Swimming pool", supermarket: "Supermarket", market: "Market", vintage: "Vintage shop", bike: "Bike shop", pharmacy: "Pharmacy", doctor: "Doctor" };
+function under(e) {
+  const b = $("map").getBoundingClientRect(), x = Z.x + (e.clientX - b.left - b.width / 2) * unit, y = Z.y + (e.clientY - b.top - b.height / 2) * unit; let best = null, far = Infinity;
+  for (const h of HITS) { const d = Math.hypot(h[0] - x, h[1] - y); if (d > h[2] * unit) continue; const rank = d + (h[5] ? 0 : 1e6); if (rank < far) { far = rank; best = h; } }
+  return best;
+}
+function hidePeek() { peeking = null; $("peek").hidden = true; $("map").style.cursor = ""; }
+function peek(h, keep = false) {
+  if (peeking && peeking.p == h[4] && peeking.keep >= keep) return;
+  const [X, Y, , kind, p] = h, box = $("peek"), name = p[1] || "Name not on the map", photo = photos?.[`${p[1]}|${p[2]}|${p[3]}`], from = pick && h[5] && !PARKS[kind] ? Math.max(1, Math.ceil((Math.hypot((p[2] - pick.lat) * KY, (p[3] - pick.lon) * KX) * 1.27) / 75)) : 0;
+  peeking = { p, keep }; box.className = "float" + (keep ? " keep" : ""); $("map").style.cursor = "pointer";
+  const drawing = `<div class="art"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DRAW[ICON[kind]]}</svg></div>`;
+  box.innerHTML = `${photo ? `<div class="shot">${drawing}<img src="photos/${esc(photo[0])}.webp" alt="${esc(name)}"></div>` : drawing}<div class="txt"><strong>${esc(name)}</strong><span>${ONE[kind] || ""}${from && from <= S.walk ? `, about ${from} min on foot` : ""}</span>${photo ? `<small>Photo: ${keep ? `<a href="${esc(photo[1])}" target="_blank" rel="noopener">${esc(photo[2])}, ${esc(photo[3])}</a>` : `${esc(photo[2])}, ${esc(photo[3])}`}</small>` : ""}${keep && p[1] ? `<a class="more-on" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p[1]}, London, ${p[2]},${p[3]}`)}" target="_blank" rel="noopener">Photos and reviews on Google Maps</a>` : ""}</div>${keep ? '<button class="close" aria-label="Close">×</button>' : ""}`;
+  const img = box.querySelector("img"); if (img) img.onerror = () => { img.remove(); box.querySelector("small")?.remove(); };
+  if (keep) box.querySelector(".close").onclick = hidePeek;
+  box.hidden = false;
+  const w = $("map").clientWidth, tall = $("map").clientHeight, x = (X - Z.x) / unit + w / 2, y = (Y - Z.y) / unit + tall / 2, bw = box.offsetWidth, bh = box.offsetHeight;
+  box.style.left = Math.max(8, Math.min(w - bw - 8, x - bw / 2)) + "px"; box.style.top = (y - bh - 18 > 8 ? y - bh - 18 : Math.min(tall - bh - 8, y + 18)) + "px";
+}
+function setPeek() {
+  const m = $("map");
+  // The photo list arrives with the first icon, so the card is drawn again once it is here
+  const show = (h, keep) => { peek(h, keep); if (!photos) photoData().then(() => { if (peeking?.p == h[4]) { peeking = null; peek(h, keep); } }).catch(() => {}); };
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType != "mouse" || peeking?.keep) return;
+    const h = !e.buttons && m.contains(e.target) ? under(e) : null; if (h) show(h, false); else if (peeking) hidePeek();
+  });
+  // Pressing an icon opens its card. Far out, or on a faded icon, the press still chooses the hexagon
+  m.addEventListener("click", (e) => { if (moved) return; const h = under(e); if (h && ((pick && h[5]) || Z.k >= 2.5)) { e.stopPropagation(); show(h, true); } else hidePeek(); }, true);
+  addEventListener("keydown", (e) => { if (e.key == "Escape" && peeking) hidePeek(); });
 }
 async function setBase() {
   for (const b of $("bases").children) b.setAttribute("aria-pressed", b.dataset.b == S.base);
@@ -186,13 +221,15 @@ async function setBase() {
   paint(); view();
 }
 function dots() {
+  HITS = HITS.filter((h) => !h[6]);
   if (!pick || !places || S.base == "amenities") return ($("dots").innerHTML = "");
   const r = ((S.walk * 75) / 1.27) ** 2, d = (p) => ((p[2] - pick.lat) * KY) ** 2 + ((p[3] - pick.lon) * KX) ** 2;
   const around = wants().map((k) => [k, (PARKS[k] ? inReach(pick, k).map((q) => { const p = D.parks[q[0]]; return [0, p[0], p[1], p[2]]; }) : spots(k).filter((p) => d(p) < r)).sort((a, b) => d(a) - d(b)).slice(0, 20)]);
   // Kinds take turns, nearest first, so none is squeezed out. Icons that would overlap wait for a closer zoom
   const used = [], room = (x, y) => { if (used.some((u) => Math.hypot(u[0] - x, u[1] - y) < 19 * unit)) return false; used.push([x, y]); return true; };
   const turns = Array.from({ length: 20 }, (_, i) => around.filter((q) => q[1][i]).map((q) => [q[0], q[1][i]])).flat();
-  $("dots").innerHTML = turns.filter(([, p]) => room(px(p[3]), py(p[2]))).map(([k, p]) => `<g class="mini" data-kind="${k}" transform="translate(${px(p[3])} ${py(p[2])}) scale(${unit})"><circle r="11" fill="var(--panel)" stroke="var(--red)" stroke-width="1.8"/><g transform="translate(-6.8 -6.8) scale(.85)" color="var(--main)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${DRAW[ICON[k]]}</g></g>`).join("");
+  const drawn = turns.filter(([, p]) => room(px(p[3]), py(p[2]))); HITS.push(...drawn.map(([k, p]) => [px(p[3]), py(p[2]), 13, k, p, true, true]));
+  $("dots").innerHTML = drawn.map(([k, p]) => `<g class="mini" data-kind="${k}" transform="translate(${px(p[3])} ${py(p[2])}) scale(${unit})"><circle r="11" fill="var(--panel)" stroke="var(--red)" stroke-width="1.8"/><g transform="translate(-6.8 -6.8) scale(.85)" color="var(--main)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${DRAW[ICON[k]]}</g></g>`).join("");
 }
 /* Student housing: every university hall, with its average price as a month */
 const month = (h) => (h.week * 52) / 12, mine = (h) => !S.place && h.open.includes(S.uni);
@@ -269,7 +306,7 @@ ${fold("go", "Getting there", `<table><tr><td>Bike, quiet route<small>${T.km[c.i
 ${fold("near", `Within ${S.walk} minutes on foot`, `<table>${wants().map((k) => `<tr><td>${esc(label(k))}<small>${PARKS[k] ? esc(inReach(c, k).slice(0, 5).map((q) => `${D.parks[q[0]][0]}, ${q[1]} min${D.parks[q[0]][4] ? " (Grade " + D.parks[q[0]][4] + ")" : ""}`).join("; ")) : near(k)}</small></td><td class="${have(c, k) < S.need[k] ? "miss" : ""}">${have(c, k)}</td></tr>`).join("") || "<tr><td>Add what you care about in My 15 minute city.</td><td></td></tr>"}</table><p class="hint" style="padding-bottom:8px">The nearest five. Tap a name for its stars and reviews on Google Maps.</p>${sceneFacts(c)}`)}
 ${fold("rent", "Rent here", c.rent ? `<p>We estimate that half of rooms cost less than <b>${money(c.rent)}</b>, bills included. The middle half goes from ${money(c.box[1])} to ${money(c.box[2])}.</p>${whiskers(c)}<p>About ${money(c.rent * (1 + g / 2) ** 0.75)} by August 2027.</p>${spark(c, h)}<p>${paid ? `People in ${esc(plain(c.district))} told us they pay ${money(paid.median)}, from ${paid.n} answers.` : `Nobody has shared enough for ${esc(plain(c.district))} yet.`} <button class="link" id="toPay">Add what you pay</button></p>` : "<p>Not enough data here.</p>")}
 <div class="links"><a href="${esc(spareroom(c.district))}" target="_blank" rel="noopener">Rooms up to ${money(S.fr)} on SpareRoom</a><a href="${esc(google(c, "bicycling"))}" target="_blank" rel="noopener">This ride in Google Maps</a><a href="${esc(google(c, "transit"))}" target="_blank" rel="noopener">Transit in Google Maps</a></div>`;
-  $("shut").onclick = () => { pick = null; paint(); detail(); };
+  $("shut").onclick = () => { pick = null; paint(); detail(); view(); };
   box.querySelectorAll("details").forEach((d) => (d.ontoggle = () => { if (d.open) { opened = d.dataset.d; box.querySelectorAll("details").forEach((o) => o != d && (o.open = false)); } else if (opened == d.dataset.d) opened = ""; }));
   box.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { S.show = b.dataset.show; store.set("fml-last-5", S); detail(); $("sel").querySelector(`[data-show="${S.show}"]`).focus(); }));
   if ($("toPay")) $("toPay").onclick = () => tab("pay");
@@ -583,7 +620,7 @@ const pays = (() => {
   addEventListener("pointermove", (e) => { if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (Math.hypot(dx, dy) > 6) moved = true; if (moved && (Z.k > 1.7 || e.pointerType == "mouse")) { Z.x = Math.max(-1300, Math.min(1300, p[2] - dx * unit)); Z.y = Math.max(-1200, Math.min(1200, p[3] - dy * unit)); view(); } });
   addEventListener("pointerup", () => (p = null)); addEventListener("hashchange", () => { const t = read(); if (named(t)) tab(named(t), true); else if (isUni(t)) { tab("map", true); if (t != S.uni || S.place) { S.uni = t; S.place = null; goTo(); } } });
   addEventListener("claude:export", (e) => e.detail.setRows("#rows", rows.map(({ now, s, ...r }) => r)));
-  pays.start();
+  pays.start(); setPeek();
   // The rest arrives quietly, so a custom address and the drawn route are ready when wanted
   placeData().then(() => pick && detail()).catch(() => {}); engine().then(() => pick && detail()).catch(() => {});
 })();

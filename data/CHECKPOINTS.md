@@ -10,3 +10,4 @@ Heavy steps (long runtime or very large inputs) save their output here so they r
 | 04 | 04_cycle_parameters.json | 01, 03 | 2 min | 0.0 MB | 2026-12-22 | |
 | 05 | 05_walk.pkl | OSM | 1 min | 62.5 MB | 2026-12-22 | |
 | 06 | 06_rents.json | ONS, Land Registry | 1 min | 0.1 MB | 2026-12-22 | |
+| 12 | 12_matched.json, 12_photos.json | OSM, Wikidata, Wikimedia Commons | 25 min with the photos | 0.7 MB | 2026-12-23 | |

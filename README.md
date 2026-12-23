@@ -55,7 +55,7 @@ All of them are in `site/colors.css`, grouped and explained. The palettes for th
 
 ## Coffee shops and pubs
 
-Star ratings are not used, because Google does not allow them to be stored or combined with another map. The rules for coffee are `coffee_words` and `not_coffee` at the top of `analysis/05_grid_amenities.py`. Change them and run scripts 05, 08, 09 and 11.
+The rules for coffee are `coffee_words` and `not_coffee` at the top of `analysis/05_grid_amenities.py`. Change them and run scripts 05, 08, 09 and 11.
 
 ## Logo
 
@@ -96,6 +96,7 @@ Add the OpenStreetMap tag in `categories()` in `analysis/05_grid_amenities.py`, 
     node analysis/09_presets.js
     python3 analysis/10_halls.py
     python3 analysis/11_scene_scores.py
+    python3 analysis/12_photos.py
 
 Two things to know before a rebuild. The timetable file and the ONS links change, so update `service_day` in script 02, the date in script 00 and the ONS addresses. Script 06 also reads `data/raw/spareroom_index_q3_2026.json`, a list of average room rents by postcode district typed as `{"SE1": 1191}`. It is not included, because it belongs to SpareRoom.
 
