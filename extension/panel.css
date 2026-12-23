@@ -1,0 +1,22 @@
+/* The side panel: the room first, then the map, then the filters */
+.panel .top { padding: 8px 12px; gap: 8px; }
+.panel .top h1 svg { height: 44px; }
+.panel .tabs button { font-size: 13px; padding: 4px 2px; min-height: 36px; }
+.panel .tool { padding: 0 12px; }
+.panel .map { order: -2; height: 46vh; min-height: 300px; }
+.panel #sel .close { display: none; }
+.panel #sel { order: -1; position: relative; inset: auto; width: auto; max-height: none; box-shadow: none; }
+.panel .tl .tip { display: none; }
+.panel .key { order: -1; position: static; width: auto; box-shadow: none; padding: 10px 16px; }
+.panel .band { padding: 24px 14px; }
+#room { background: var(--panel); border-radius: 18px; margin: 0 12px 10px; padding: 14px 16px; }
+#room h2 { font-size: 19px; line-height: 1.25; }
+#room .trio div { padding: 8px; }
+#room .trio b { font-size: 17px; }
+#room ul { list-style: none; margin: 0 0 10px; padding: 0; font-size: 15px; line-height: 1.35; }
+#room li { padding: 3px 0 3px 26px; position: relative; }
+#room li::before { position: absolute; left: 2px; font-weight: 900; }
+#room .yes::before { content: "✓"; color: var(--main); }
+#room .no::before { content: "×"; color: var(--redt); font-size: 19px; line-height: 1.1; }
+#room .score { margin-bottom: 4px; }
+#room .score b { font-size: 24px; font-weight: 900; color: var(--main); }

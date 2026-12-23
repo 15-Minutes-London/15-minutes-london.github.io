@@ -1,0 +1,118 @@
+name,university,campuses,lat,lon,rooms,catered,position_approximate,year,note,source
+Bankside House,LSE,lse,51.50639,-0.09856,256x305.55 250x325.85-348.60 92x195.65-220.50,,,2026/27,,lse.ac.uk
+Butler's Wharf,LSE,lse,51.50273,-0.07446,256x231-315 22x152.60-183.40 1x328.30,,,2026/27,,lse.ac.uk
+Carr-Saunders Hall,LSE,lse,51.52208,-0.13816,132x302.40 20x205.80 8x219.80,yes,,2026/27,,lse.ac.uk
+High Holborn,LSE,lse,51.51589,-0.12482,344x373.10 58x391.30 4x390.60 40x218.40,,,2026/27,,lse.ac.uk
+Lilian Knowles House,LSE,lse,51.5185,-0.07666,324x225.60-274.94 31x299.03-343.92 10x343.92-392.33,,,2026/27,,lse.ac.uk
+Passfield Hall,LSE,lse,51.5253,-0.13072,97x272.30-322.70 4x337.40 80x188.65-198.10 4x216.30 42x155.05-167.65,yes,,2026/27,More than half of its beds are in shared rooms. A single is about £298 a week,lse.ac.uk
+Robeson House,LSE,lse,51.4829,-0.07173,648x226.10-264.60 28x300.30,,,2026/27,Graduate students only,lse.ac.uk
+Rosebery Hall,LSE,lse,51.52764,-0.10698,271x291.90-310.45 32x200.20 36x219.80,yes,,2026/27,,lse.ac.uk
+Sidney Webb House,LSE,lse,51.49691,-0.08864,442x257.25-283.15 4x336.70 2x389.90 3x322.35,,,2026/27,,lse.ac.uk
+urbanest Westminster Bridge,LSE,lse,51.50028,-0.11604,246x296.57-325.27 331x339.08-376.29 56x251.92-275.31 36x450.70-498.53,,,2026/27,,lse.ac.uk
+College Hall,University of London,lse ucl ucl-east kings-strand kings-guys soas birkbeck lshtm queen-mary city tooting goldsmiths,51.52215,-0.13135,329.88/380.17/455.71,,,2026/27,,london.ac.uk
+Connaught Hall,University of London,lse ucl ucl-east kings-strand kings-guys soas birkbeck lshtm queen-mary city tooting goldsmiths,51.52439,-0.12957,114x327.54,,,2026/27,,london.ac.uk
+Garden Halls,University of London,lse ucl ucl-east kings-strand kings-guys soas birkbeck lshtm queen-mary city tooting goldsmiths,51.527,-0.12618,318.72/430.47/448.70,,,2026/27,,london.ac.uk
+International Hall,University of London,lse ucl ucl-east kings-strand kings-guys soas birkbeck lshtm queen-mary city tooting goldsmiths,51.52349,-0.12099,257x301.59 90x351.92 11x333.17 5x319.59,,,2026/27,,london.ac.uk
+Nutford House,University of London,lse ucl ucl-east kings-strand kings-guys soas birkbeck lshtm queen-mary city tooting goldsmiths,51.51702,-0.16299,274.36-294.22,,,2026/27,,london.ac.uk
+Handel Mansions,University of London,lse ucl ucl-east kings-strand kings-guys soas birkbeck lshtm queen-mary city tooting goldsmiths,51.52548,-0.12254,5x264.08 5x285.35 11x306.62 5x318.90,,,2026/27,,london.ac.uk
+Eleanor Rosa House,University of London,lse ucl ucl-east kings-strand kings-guys soas birkbeck lshtm queen-mary city tooting goldsmiths,51.53796,-0.00259,50x299.85 110x308.73,,,2026/27,,london.ac.uk
+Ann Stephenson House,UCL,ucl ucl-east,51.54448,-0.13568,75x153.86,,,2026/27,,ucl.ac.uk/accommodation
+Arthur Tattersall House,UCL,ucl ucl-east,51.52319,-0.13391,29x244.72 30x217 56x163.94 1x433.16,,,2026/27,,ucl.ac.uk/accommodation
+Astor College,UCL,ucl ucl-east,51.52083,-0.1375,133x310.17 77x375.06 46x292.18 6x336.56 6x213.99 6x375.06 6x403.06 4x403.06 6x450.73,,,2026/27,,ucl.ac.uk/accommodation
+Bernard Johnson House,UCL,ucl ucl-east,51.59065,-0.15818,14x292.60 2x351.12 1x245.84,,,2026/27,Postgraduates and families,ucl.ac.uk/accommodation
+Campbell House East,UCL,ucl ucl-east,51.52566,-0.13143,35x244.72 25x217 36x191.94 16x163.94 1x433.16,,,2026/27,,ucl.ac.uk/accommodation
+Campbell House West,UCL,ucl ucl-east,51.52574,-0.1321,41x244.72 2x217 3x191.94 26x163.94,,,2026/27,,ucl.ac.uk/accommodation
+Endsleigh Gardens,UCL,ucl ucl-east,51.52675,-0.13055,7x244.72 12x368.69 4x217 4x351.12 2x433.16,,,2026/27,"Postgraduates, many studios",ucl.ac.uk/accommodation
+Frances Gardner House,UCL,ucl ucl-east,51.52636,-0.11566,211x333.41 1x356.02,,,2026/27,,ucl.ac.uk/accommodation
+Goldsmid House,UCL,ucl ucl-east,51.49357,-0.14258,153x296.52,,,2026/27,,ucl.ac.uk/accommodation
+Ian Baker House,UCL,ucl ucl-east,51.52272,-0.13825,76x264.88 7x291.83 6x333.41,,,2026/27,,ucl.ac.uk/accommodation
+Ifor Evans Hall,UCL,ucl ucl-east,51.54499,-0.13584,317x249.90 5x280.91 5x357 1x257.60,yes,,2026/27,,ucl.ac.uk/accommodation
+James Lighthill House,UCL,ucl ucl-east,51.53076,-0.11446,203x333.41 1x387.03,,,2026/27,,ucl.ac.uk/accommodation
+John Adams Hall,UCL,ucl ucl-east,51.52606,-0.13128,40x264.88 29x291.83 20x356.02 29x333.41 32x240.59 2x176.82,,,2026/27,,ucl.ac.uk/accommodation
+John Dodgson House,UCL,ucl ucl-east,51.52862,-0.12616,203x353.92 2x287.98,,,2026/27,,ucl.ac.uk/accommodation
+John Tovell House,UCL,ucl ucl-east,51.52252,-0.13301,30x244.72 4x217 7x191.94,,,2026/27,,ucl.ac.uk/accommodation
+Langton Close,UCL,ucl ucl-east,51.52578,-0.11541,109x217 135x191.94 22x244.72 2x433.16,,,2026/27,,ucl.ac.uk/accommodation
+Max Rayne House,UCL,ucl ucl-east,51.54514,-0.1369,239x153.86 28x184.94 1x357,,,2026/27,,ucl.ac.uk/accommodation
+Neil Sharp House,UCL,ucl ucl-east,51.54461,-0.13597,18x357 2x515.06,,,2026/27,Flats and studios,ucl.ac.uk/accommodation
+New Hall,UCL,ucl ucl-east,51.54787,-0.11826,229x321.58 80x342.02 34x380.31,,,2026/27,,ucl.ac.uk/accommodation
+One Pool Street,UCL,ucl ucl-east,51.5383,-0.00986,518x304.29 26x327.74,,,2026/27,,ucl.ac.uk/accommodation
+Prankerd House,UCL,ucl ucl-east,51.52645,-0.1372,41x315.98 4x398.02 1x433.16,,,2026/27,,ucl.ac.uk/accommodation
+Ramsay Hall,UCL,ucl ucl-east,51.52244,-0.13823,398x312.97 57x340.76 14x259.84 2x447.09,yes,,2026/27,,ucl.ac.uk/accommodation
+Schafer House,UCL,ucl ucl-east,51.52647,-0.14018,344x264.88 9x291.83 7x264.88 3x240.59,,,2026/27,,ucl.ac.uk/accommodation
+Venti House,UCL,ucl ucl-east,51.54504,0.00353,290-345,,,2026/27,"139 more rooms are discounted, at £199 a week",ucl.ac.uk/accommodation
+urbanest King's Cross,UCL,ucl ucl-east,51.53948,-0.12543,383x336.21 96x312.13 54x494.13,,,2026/27,,ucl.ac.uk/accommodation
+urbanest St Pancras,UCL,ucl ucl-east,51.53802,-0.1309,185x399.77 97x343.56 20x529.06 8x272.86,,,2026/27,,ucl.ac.uk/accommodation
+urbanest Canary Wharf,UCL,ucl ucl-east,51.50707,-0.00929,1142x340.41,,,2026/27,"433 more rooms are discounted, at £205 a week",ucl.ac.uk/accommodation
+Unite St Pancras Way,UCL,ucl ucl-east,51.53735,-0.1332,531x351,,,2026/27,,ucl.ac.uk/accommodation
+Angel Lane,King's,kings-strand kings-guys,51.54309,0.00016,297,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+"Atlas, Vauxhall",King's,kings-strand kings-guys,51.4839,-0.1256,330-522,,yes,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+urbanest Battersea,King's,kings-strand kings-guys,51.47806,-0.14441,414,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+Canada Water,King's,kings-strand kings-guys,51.49875,-0.04485,340/356,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+urbanest City,King's,kings-strand kings-guys,51.51214,-0.07627,433,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+Great Dover Street,King's,kings-strand kings-guys,51.49744,-0.08951,249/278,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+Hayloft Point,King's,kings-strand kings-guys,51.51503,-0.07407,378,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+Julian Markham,King's,kings-strand kings-guys,51.49174,-0.09836,347/446,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+Moonraker Point,King's,kings-strand kings-guys,51.50212,-0.10032,391/399,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+Orchard Lisle and Iris Brook,King's,kings-strand kings-guys,51.50412,-0.08899,263,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+Stamford Street,King's,kings-strand kings-guys,51.50518,-0.11174,299/310/412,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+urbanest Vauxhall,King's,kings-strand kings-guys,51.48288,-0.12617,336/391/507,,,2026/27,Postgraduates only,kcl.ac.uk/accommodation/residences and Roar News
+Vega,King's,kings-strand kings-guys,51.48318,-0.12442,169,,,2026/27,"Only offered as discounted rooms, for students who qualify",kcl.ac.uk/accommodation/residences and Roar News
+Wolfson House,King's,kings-strand kings-guys,51.50279,-0.08585,200/223/442,,,2026/27,,kcl.ac.uk/accommodation/residences and Roar News
+Beit Hall,Imperial,imperial,51.50011,-0.1785,154x308 55x199 120x199 8x155 2x303,,,2026/27,,imperial.ac.uk
+Eastside,Imperial,imperial,51.49897,-0.17208,134x425 228x352 40x199 52x194,,,2026/27,,imperial.ac.uk
+Kemp Porter Buildings,Imperial,imperial,51.52181,-0.25812,459x236 250x165,,,2026/27,,imperial.ac.uk
+Southside,Imperial,imperial,51.49867,-0.1723,101x425 105x352 176x199 2x420 15x347 6x194,,,2026/27,,imperial.ac.uk
+Wilson House,Imperial,imperial,51.51718,-0.16979,64x295 37x179 27x174 89x189 2x184 116x199 3x194 8x199 36x150,,,2026/27,,imperial.ac.uk
+Woodward Buildings,Imperial,imperial,51.52297,-0.26237,17x259 570x236 102x165,,,2026/27,,imperial.ac.uk
+Albert Stern House,Queen Mary,queen-mary,51.52245,-0.04399,178.92-196.28,,,2026/27,,qmul.ac.uk
+Ifor Evans Place,Queen Mary,queen-mary,51.52256,-0.04368,201.53,,,2026/27,,qmul.ac.uk
+Stocks Court,Queen Mary,queen-mary,51.52244,-0.04703,201.53,,,2026/27,,qmul.ac.uk
+Maynard and Varey,Queen Mary,queen-mary,51.52528,-0.03888,205.45,,,2026/27,,qmul.ac.uk
+"Chapman, Chesney, Selincourt and Lodge",Queen Mary,queen-mary,51.52545,-0.03868,217.70,,,2026/27,,qmul.ac.uk
+Feilden House,Queen Mary,queen-mary,51.52526,-0.03973,217.70,,,2026/27,,qmul.ac.uk
+Beaumont Court,Queen Mary,queen-mary,51.52578,-0.03981,223.44-229.39,,,2026/27,,qmul.ac.uk
+Creed Court,Queen Mary,queen-mary,51.52629,-0.04,223.44-229.39,,,2026/27,,qmul.ac.uk
+Lynden House,Queen Mary,queen-mary,51.52635,-0.0412,223.44-229.39,,,2026/27,,qmul.ac.uk
+Maurice Court,Queen Mary,queen-mary,51.52626,-0.04091,223.44-229.39,,,2026/27,,qmul.ac.uk
+Pooley House,Queen Mary,queen-mary,51.52672,-0.04059,223.44-229.39,,,2026/27,,qmul.ac.uk
+France House,Queen Mary,queen-mary,51.52624,-0.03956,233.59,,,2026/27,,qmul.ac.uk
+Aspire Point,Queen Mary,queen-mary,51.53672,-0.00432,209.37-329.07,,,2026/27,,qmul.ac.uk
+Dawson Hall,Queen Mary,queen-mary,51.52202,-0.09847,185.57-196.84,,,2026/27,,qmul.ac.uk
+Floyer House,Queen Mary,queen-mary,51.517,-0.05913,176.75-207.83,,,2026/27,,qmul.ac.uk
+Archwood House,UAL,central-saint-martins college-of-communication college-of-fashion,51.47559,-0.06946,291x280 52x234.50 27x352 16x383 5x405,,,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+Emily Bowes Court,UAL,central-saint-martins college-of-communication college-of-fashion,51.58871,-0.05905,270x274,,,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+Gardens House,UAL,central-saint-martins college-of-communication college-of-fashion,51.47455,-0.08102,216x297.50 24x251.50 12x257.50 11x385.50,,,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+Glassyard Building,UAL,central-saint-martins college-of-communication college-of-fashion,51.4688,-0.1197,238x295 12x290 14x306,,yes,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+Hawthorne House,UAL,central-saint-martins college-of-communication college-of-fashion,51.5397,0.0013,115x330,,yes,2026/27,"251 more rooms are discounted, at £185 a week",arts.ac.uk/study-at-ual/accommodation-services
+Highline Building,UAL,central-saint-martins college-of-communication college-of-fashion,51.49185,-0.0984,194x304 9x318 6x309.50,,yes,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+Portland House,UAL,central-saint-martins college-of-communication college-of-fashion,51.47366,-0.0823,33x229.50 44x274.50 6x268.50 38x166-204,,yes,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+Signal House,UAL,central-saint-martins college-of-communication college-of-fashion,51.41445,-0.204,13x298.50 23x305 6x310,,yes,2026/27,"97 more rooms are discounted, at £199 a week",arts.ac.uk/study-at-ual/accommodation-services
+Sketch House,UAL,central-saint-martins college-of-communication college-of-fashion,51.56643,-0.10843,361x298.50 55x300.50 14x305 19x368.50,,,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+The Costume Store,UAL,central-saint-martins college-of-communication college-of-fashion,51.5226,-0.25945,654x231 69x330 3x356 1x384.50,,,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+Town Hall Camberwell,UAL,central-saint-martins college-of-communication college-of-fashion goldsmiths,51.47444,-0.07706,58x277 32x293 15x242 6x252 9x315 11x351,,,2026/27,,arts.ac.uk/study-at-ual/accommodation-services
+Wick Park,UAL,central-saint-martins college-of-communication college-of-fashion,51.53882,-0.023,52x348,,,2026/27,"116 more rooms are discounted, at £246 a week",arts.ac.uk/study-at-ual/accommodation-services
+yourTRIBE Southwark,UAL,central-saint-martins college-of-communication college-of-fashion,51.48347,-0.0612,204,,,2026/27,The university offers discounted rooms only,arts.ac.uk/study-at-ual/accommodation-services
+yourTRIBE Elephant and Castle,UAL,central-saint-martins college-of-communication college-of-fashion,51.49799,-0.09779,204.60,,,2026/27,The university offers discounted rooms only,arts.ac.uk/study-at-ual/accommodation-services
+Cordwainers Court,SOAS,soas,51.5418,-0.05453,204,,,2026/27,,soas.ac.uk
+Horton Halls,City St George's,city tooting,51.43636,-0.17775,206-228,,,2026/27,,citystgeorges.ac.uk
+Arbour House,City St George's,city tooting,51.52688,-0.10068,290-300,,,2026/27,,citystgeorges.ac.uk
+Cross Court House,City St George's,city tooting,51.53075,-0.09808,300,,,2026/27,,citystgeorges.ac.uk
+McLaren House,London South Bank,lsbu,51.49922,-0.10504,215-295,,,2026/27,,lsbu.ac.uk
+David Bomberg House,London South Bank,lsbu,51.49974,-0.09626,215-295,,,2026/27,,lsbu.ac.uk
+Loring Hall,Goldsmiths,goldsmiths,51.47456,-0.03956,349x230 40x249 4x236,,,2026/27,,gold.ac.uk/accommodation/digital-accommodation-guide-2026
+Surrey House,Goldsmiths,goldsmiths,51.47277,-0.03276,191-404,,,2026/27,,gold.ac.uk/accommodation/digital-accommodation-guide-2026
+Chesterman House,Goldsmiths,goldsmiths,51.47565,-0.03426,255,,,2026/27,Postgraduates and mature students,gold.ac.uk/accommodation/digital-accommodation-guide-2026
+Raymont Hall,Goldsmiths,goldsmiths,51.46336,-0.03207,,,,2026/27,Goldsmiths did not list a full price range we could read,gold.ac.uk/accommodation/digital-accommodation-guide-2026
+Ewen Henderson Court,Goldsmiths,goldsmiths,51.47704,-0.03979,212,,,2026/27,,gold.ac.uk/accommodation/digital-accommodation-guide-2026
+Harrow Hall,Westminster,westminster,51.57732,-0.32436,216.37-279.16,,,2026/27,,westminster.ac.uk
+Alexander Fleming Hall,Westminster,westminster,51.52717,-0.083,20x197.96 166x219.94 1x323.89,,,2026/27,,westminster.ac.uk
+Unite Olympic Way,Westminster,westminster,51.55964,-0.27892,275.75-276.90,,,2026/27,,westminster.ac.uk
+Daniel Defoe Hall,Greenwich,greenwich,51.47722,-0.01662,220.50/266.28,,,2026/27,Studios from £348 a week,gre.ac.uk/accommodation
+Devonport House,Greenwich,greenwich,51.48268,-0.00848,215.95-247.73,,,2026/27,,gre.ac.uk/accommodation
+McMillan Student Village,Greenwich,greenwich,51.48125,-0.02148,211.68/226.94,,,2026/27,Studios from £302 a week,gre.ac.uk/accommodation
+Cutty Sark Hall,Greenwich,greenwich,51.48181,-0.01133,256.90-272.51,,,2025/26,,gre.ac.uk/accommodation
+Docklands Student Village,East London,,51.5069,0.066,182-238,,,2026/27,,uel.ac.uk
+Usher Hall,Middlesex,middlesex,51.58948,-0.22763,245.28,,,2026/27,,mdx.ac.uk/student-life/accommodation
+Platt Hall,Middlesex,middlesex,51.59627,-0.24621,239.68,,,2026/27,,mdx.ac.uk/student-life/accommodation
+Writtle House,Middlesex,middlesex,51.59629,-0.24494,217.35-224.28,,,2026/27,Mature and postgraduate students,mdx.ac.uk/student-life/accommodation
+Roehampton campus halls,Roehampton,roehampton,51.4556,-0.244,146/202/230,,,2026/27,Shared rooms from £115 a week,roehampton.ac.uk

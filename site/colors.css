@@ -1,0 +1,67 @@
+/* Every colour of the page lives here.
+   Each line is light-dark(daytime colour, night colour). Change the first value for the light look.
+   Save, then reload the page. */
+:root {
+  /* 1. Hexagons and legend, from best to weakest */
+  --t1: light-dark(#386641, #c6e47a);
+  --t2: light-dark(#6a994e, #8dba55);
+  --t3: light-dark(#a7c957, #557f49);
+  --t4: light-dark(#ecdba9, #34463a);
+
+  /* 2. Accent: destination pin, selected hexagon, amenity rings, rent slider */
+  --red: light-dark(#bc4749, #ec8486);
+  --redt: light-dark(#a33a3c, #f09a9b);    /* the same accent for links, a little darker so it reads well */
+
+  /* 3. Page */
+  --bg: light-dark(#f8f0dc, #18221a);      /* page background */
+  --panel: light-dark(#fffaee, #223026);   /* cards */
+  --main: light-dark(#2f5a38, #a7c957);    /* title, tabs, main buttons */
+  --onmain: light-dark(#fffaee, #18221a);  /* text on top of --main */
+  --soft: light-dark(#f0e6c8, #2f4430);    /* quiet buttons and icon tiles */
+  --line: light-dark(#e0d3ae, #3a4a3a);    /* thin borders */
+  --ink: light-dark(#1f4229, #f2e8cf);     /* text */
+  --mut: light-dark(#4d6a50, #b9c2a4);     /* secondary text, and small streets on the Streets map */
+
+  /* 4. Base map */
+  --land: light-dark(#fcf6e7, #1d2a20);
+  --park: light-dark(#dfe8bd, #2b4530);
+  --sea: light-dark(#c0dfe2, #274a57);
+  --road: light-dark(#ffffff, #3d5044);
+  --rim: light-dark(#fcf6e7, #3f5445);     /* outline of hexagons that fit */
+  --grid: light-dark(#cfc094, #5b7161);    /* outline of hexagons that do not fit */
+  --edge: light-dark(#ddd0ab, #4a5e50);    /* outline of the roads */
+}
+/* The page starts in light mode. The sun and moon button switches to dark */
+:root, :root[data-theme] { color-scheme: light; }
+:root[data-look="dark"], :root[data-look="dark"][data-theme] { color-scheme: dark; }
+
+/* Colours of the hexagons and the legend, from best to weakest. Each palette has a day and a night version */
+/* Sunset is the usual one. It stays first, so that any other choice wins over it */
+:root, [data-ramp="sunset"] {
+  --g1: light-dark(#7a1f4b, #ffd9a0);
+  --g2: light-dark(#c8475a, #f0955c);
+  --g3: light-dark(#f0955c, #a8445c);
+  --g4: light-dark(#f6dcae, #46293d);
+}
+[data-ramp="green"] {
+  --g1: var(--t1); --g2: var(--t2); --g3: var(--t3); --g4: var(--t4);
+}
+[data-ramp="ocean"] {
+  --g1: light-dark(#1d3f72, #c2f3ea);
+  --g2: light-dark(#2f7fa8, #5bb5c4);
+  --g3: light-dark(#7cc0c0, #35688f);
+  --g4: light-dark(#dfe5cc, #26384f);
+}
+[data-ramp="plum"] {
+  --g1: light-dark(#4a2a7a, #ecd2f8);
+  --g2: light-dark(#8a58b0, #b083d0);
+  --g3: light-dark(#c79bd0, #6f4f92);
+  --g4: light-dark(#eee0dc, #392f4c);
+}
+/* Dark blue to yellow, the easiest to tell apart for people who confuse red and green */
+[data-ramp="contrast"] {
+  --g1: light-dark(#3b1c66, #fbe54e);
+  --g2: light-dark(#2a6f8e, #5cc26a);
+  --g3: light-dark(#4fb37a, #2a788e);
+  --g4: light-dark(#f3e79a, #3b2c5e);
+}

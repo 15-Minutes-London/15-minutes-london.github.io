@@ -1,0 +1,35 @@
+# Secrets
+.env
+
+# Data is heavy and is never pushed. Folder structure and the sources log are tracked.
+data/raw/*
+data/intermediate/*
+data/processed/*
+!data/raw/.gitkeep
+!data/intermediate/.gitkeep
+!data/processed/.gitkeep
+!data/DATA_SOURCES.md
+!data/CHECKPOINTS.md
+
+# Disposable samples from data scouting
+data_attempts/
+
+# R
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+renv/library/
+renv/staging/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# System
+.DS_Store
+
+# Built Chrome extension
+extension/dist/

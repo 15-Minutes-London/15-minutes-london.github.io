@@ -1,0 +1,9 @@
+polars
+fastexcel
+openpyxl
+numpy
+scipy
+osmium
+shapely
+pyproj
+pillow
