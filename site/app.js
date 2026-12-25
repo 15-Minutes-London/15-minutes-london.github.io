@@ -139,10 +139,11 @@ const BASES = {
   amenities: ["Amenities", '<path d="M0 0h60v38H0z" fill="var(--land)"/><g fill="var(--panel)" stroke="var(--red)" stroke-width="2"><circle cx="13" cy="13" r="8"/><circle cx="34" cy="25" r="8"/><circle cx="50" cy="10" r="6"/></g><g fill="var(--main)"><circle cx="13" cy="13" r="3"/><circle cx="34" cy="25" r="3"/><circle cx="50" cy="10" r="2.500"/></g>'],
   rail: ["Rail", '<path d="M0 0h60v38H0z" fill="var(--land)"/><g fill="none" stroke-width="4"><path d="M0 10h26l14 16h20" stroke="#dc241f"/><path d="M10 38V22l16-12h34" stroke="#0098d8"/><path d="M0 30h24L48 0" stroke="#007d32"/></g><circle cx="26" cy="10" r="4" fill="#fff" stroke="#222" stroke-width="2"/>'],
 };
+// From the bottom up: parks, water, streets, rail lines, and the hexagons in front of them all
 function base() {
   const line = (d, c, w, x = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" ${x}/>`, minor = path(B.roads.minor), main = path(B.roads.main), water = path(B.water, 1) + path(B.holes, 1);
-  $("map").innerHTML = `<path d="${path(B.green, 1)}" fill="var(--park)"/><g id="hx">${D.cells.map((c) => `<polygon class="hx" data-i="${c.i}" points="${hex(c)}"/>`).join("")}</g><polygon id="bestHex"/><g pointer-events="none"><path d="${water}" fill="var(--sea)" fill-rule="evenodd"/>${line(path(B.canals), "var(--sea)", 3)}<g id="roads">${line(minor, "var(--edge)", 2.6, 'opacity=".5"')}${line(main, "var(--edge)", 4, 'opacity=".6"')}${line(minor, "var(--road)", 1.4, 'opacity=".9"')}${line(main, "var(--road)", 2.4)}</g></g>`;
-  $("over").innerHTML = '<g id="lines"></g><g id="route"></g><g id="dots"></g><g id="labels"></g><g id="houses"></g><g id="tags"></g>';
+  $("map").innerHTML = `<path d="${path(B.green, 1)}" fill="var(--park)"/><g pointer-events="none"><path d="${water}" fill="var(--sea)" fill-rule="evenodd"/>${line(path(B.canals), "var(--sea)", 3)}<g id="roads">${line(minor, "var(--edge)", 2.6, 'opacity=".5"')}${line(main, "var(--edge)", 4, 'opacity=".6"')}${line(minor, "var(--road)", 1.4, 'opacity=".9"')}${line(main, "var(--road)", 2.4)}</g><g id="lines"></g></g><g id="hx">${D.cells.map((c) => `<polygon class="hx" data-i="${c.i}" points="${hex(c)}"/>`).join("")}</g><polygon id="bestHex"/>`;
+  $("over").innerHTML = '<g id="route"></g><g id="dots"></g><g id="labels"></g><g id="houses"></g><g id="tags"></g>';
   $("hx").onclick = (e) => { const i = e.target.dataset.i; if (i && !moved) { hall = null; pick = D.cells[i]; paint(); detail(); view(); } };
   $("over").onclick = (e) => { const h = e.target.closest(".hall"); if (h && !moved) showHall(+h.dataset.h); };
 }
@@ -585,7 +586,7 @@ function survey() {
 }
 $("askOpen").onclick = () => {
   hush(); const first = !S.asked; Q = { at: 0, fr: S.fr, fb: S.fb, ft: S.ft, fw: S.fw, useBike: !first && S.useBike, useTransit: !first && S.useTransit, useWalk: !first && S.useWalk, need: first ? {} : Object.fromEntries(Object.entries(S.need).filter(([k]) => !FINE.includes(k))) };
-  survey(); $("survey").showModal(); $("askOpen").classList.add("seen");
+  survey(); $("survey").showModal();
 };
 $("survey").oninput = (e) => {
   const { r, of, w } = e.target.dataset, row = e.target.closest(".way");
@@ -792,7 +793,6 @@ const pays = (() => {
   pays.start(); setPeek();
   // The logo stays for two seconds, or until the map is ready
   setTimeout(() => { $("load").classList.add("done"); document.dispatchEvent(new Event("fml:ready")); }, Math.max(0, 2000 - performance.now()));
-  $("askOpen").classList.toggle("seen", !!S.asked);
   // The rest arrives quietly, so a custom address and the drawn route are ready when wanted
   placeData().then(() => pick && detail()).catch(() => {}); engine().then(() => pick && detail()).catch(() => {});
 })();

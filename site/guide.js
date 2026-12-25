@@ -19,6 +19,17 @@ addEventListener("scroll", () => showTip(null), true); addEventListener("keydown
 
 $("askOpen").addEventListener("click", () => showTip(null));
 
+/* The survey button pulses every ten seconds until it is pressed once. After the mouse passes over it, it waits thirty */
+const find = $("askOpen"); let findTimer;
+function pulseIn(seconds) {
+  clearTimeout(findTimer); if (panel || kept.get("fml-home")) return;
+  findTimer = setTimeout(() => { if (!tour && !find.matches(":hover")) find.classList.add("pulse"); pulseIn(10); }, seconds * 1000);
+}
+find.addEventListener("animationend", (e) => e.animationName == "pulse" && find.classList.remove("pulse"));
+find.addEventListener("pointerenter", (e) => { if (e.pointerType == "mouse") { find.classList.remove("pulse"); clearTimeout(findTimer); } });
+find.addEventListener("pointerleave", (e) => e.pointerType == "mouse" && pulseIn(30));
+find.addEventListener("click", () => { kept.set("fml-home", "used"); clearTimeout(findTimer); find.classList.remove("pulse"); });
+
 /* Legend: ten seconds after the page opens it shrinks to a bubble. Once someone opens it again it stays open */
 const key = document.querySelector(".key"); let keyTimer;
 function legend(small) {
@@ -83,6 +94,8 @@ function start() {
 $("again").onclick = () => { showTip(null); $("tab-map").click(); document.querySelectorAll("details.card[open]").forEach((d) => (d.open = false)); scrollTo(0, 0); start(); };
 // After the opening. Someone who arrives on another tab gets the tutorial when they open the map
 document.addEventListener("fml:ready", () => {
+  // The tutorial button keeps its word for a minute, and then only the book stays
+  setTimeout(() => $("again").classList.add("small"), 60000); pulseIn(10);
   if (panel) return; if (kept.get("fml-tour")) return shrinkSoon();
   if (!$("map-page").hidden) start(); else $("tab-map").addEventListener("click", start, { once: true });
 });
