@@ -202,8 +202,29 @@
     while (r.toward[q] >= 0) { const i = r.link[q]; out.push([c.lo(c.mid_lon[i]), c.la(c.mid_lat[i])]); q = r.toward[q]; out.push([c.lo(c.lon[q]), c.la(c.lat[q])]); }
     return out;
   }
+  // Walking: every street and path, the same both ways. Links are stored once, sorted by their first point
+  function loadWalk(raw) {
+    const w = {}; for (const f of ["lat", "lon", "count", "to", "metres", "cell_node"]) w[f] = unpack(raw[f]);
+    const [s, n, a, e] = raw.box, N = w.lat.length, L = w.to.length;
+    w.lonOf = Float64Array.from(w.lon, (v) => a + (v / 65535) * (e - a)); w.latOf = Float64Array.from(w.lat, (v) => s + (v / 65535) * (n - s));
+    const from = new Uint32Array(L), size = new Uint32Array(N + 1);
+    for (let q = 0, i = 0; q < N; q++) for (let k = 0; k < w.count[q]; k++, i++) { from[i] = q; size[q + 1]++; size[w.to[i] + 1]++; }
+    for (let q = 0; q < N; q++) size[q + 1] += size[q];
+    w.start = size; w.other = new Uint32Array(2 * L); w.length = new Uint16Array(2 * L); const fill = size.slice();
+    for (let i = 0; i < L; i++) { let j = fill[from[i]]++; w.other[j] = w.to[i]; w.length[j] = w.metres[i]; j = fill[w.to[i]]++; w.other[j] = from[i]; w.length[j] = w.metres[i]; }
+    return w;
+  }
+  // Minutes on foot from every hexagon to a point, at the same 75 metres a minute as the walks to amenities
+  function walkTo(w, lat, lon) {
+    const N = w.lat.length, D = new Float32Array(N).fill(1e9), toward = new Int32Array(N).fill(-1), done = new Uint8Array(N), H = heap(); let end = 0, gap = 1e18;
+    for (let i = 0; i < N; i++) { const d = ((w.lonOf[i] - lon) * M_LON) ** 2 + ((w.latOf[i] - lat) * M_LAT) ** 2; if (d < gap) { gap = d; end = i; } }
+    D[end] = Math.sqrt(gap); H.push(D[end], end);
+    while (H.size) { const [v, q] = H.pop(); if (done[q]) continue; done[q] = 1; for (let i = w.start[q]; i < w.start[q + 1]; i++) { const p = w.other[i], u = v + w.length[i]; if (u < D[p]) { D[p] = u; toward[p] = q; H.push(u, p); } } }
+    return { minutes: Float32Array.from(w.cell_node, (q) => (D[q] < 1e8 ? D[q] / 75 : 1e9)), toward };
+  }
+  function walkPath(w, r, cell) { const out = []; for (let q = w.cell_node[cell]; q >= 0; q = r.toward[q]) out.push([w.lonOf[q], w.latOf[q]]); return out; }
   // One result for the page: every measure, for every hexagon
-  function everything(t, c, lat, lon) {
+  function everything(t, c, w, lat, lon) {
     const whole = (a) => Array.from(a, (v) => (v < 1e8 ? Math.round(v) : null)), tenth = (a) => Array.from(a, (v) => Math.round(v * 10) / 10);
     const peak = transitTo(t, lat, lon, "peak"), off = transitTo(t, lat, lon, "offpeak");
     for (const r of [peak, off]) for (let i = 0; i < r.minutes.length; i++) {
@@ -215,7 +236,7 @@
     const quiet = cycleTo(c, lat, lon, "quiet"), direct = cycleTo(c, lat, lon, "direct");
     const steps = Array.from(peak.minutes, (_, i) => transitSteps(t, peak, i).map((s) => [s.line, s.mode, s.from, s.to, alsoRuns(t, s, "peak")]));
     const alone = (r, period) => Array.from(r.minutes, (_, i) => lonely(t, transitSteps(t, r, i), period));
-    return { lat, lon, alone: alone(peak, "peak"), aloneOff: alone(off, "offpeak"), peak: whole(peak.minutes), off: whole(off.minutes), quiet: tenth(quiet.minutes), direct: tenth(direct.minutes), km: tenth(quiet.km), kmd: tenth(direct.km), steps, lines: directLines(t, lat, lon, "peak", 600, 1125) };
+    return { lat, lon, walk: whole(walkTo(w, lat, lon).minutes), alone: alone(peak, "peak"), aloneOff: alone(off, "offpeak"), peak: whole(peak.minutes), off: whole(off.minutes), quiet: tenth(quiet.minutes), direct: tenth(direct.minutes), km: tenth(quiet.km), kmd: tenth(direct.km), steps, lines: directLines(t, lat, lon, "peak", 600, 1125) };
   }
   // Presets repeat the same line and stop names thousands of times, so they are stored once and numbered
   function shrink(r) {
@@ -226,6 +247,6 @@
     const w = r.words; if (!w) return r;
     return { ...r, steps: r.steps.map((a) => a.map(([l, m, f, t, o]) => [w[l], m, w[f], w[t], o.map((x) => w[x])])), lines: r.lines.map((a) => a.map(([l, ...x]) => [w[l], ...x])) };
   }
-  const api = { everything, shrink, grow, alsoRuns, lonely, SET, loadTransit, transitTo, transitSteps, directLines, loadCycle, cycleTo, cyclePath, wait };
+  const api = { everything, shrink, grow, alsoRuns, lonely, SET, loadTransit, transitTo, transitSteps, directLines, loadCycle, cycleTo, cyclePath, loadWalk, walkTo, walkPath, wait };
   if (typeof module != "undefined") module.exports = api; else root.Engine = api;
 })(typeof self != "undefined" ? self : this);

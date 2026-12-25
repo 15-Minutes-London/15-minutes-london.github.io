@@ -55,7 +55,7 @@ All of them are in `site/colors.css`, grouped and explained. The palettes for th
 
 ## Coffee shops and pubs
 
-The rules for coffee are `coffee_words` and `not_coffee` at the top of `analysis/05_grid_amenities.py`. Change them and run scripts 05, 08, 09 and 11.
+The rules for coffee are `coffee_words` and `not_coffee` at the top of `analysis/05_grid_amenities.py`. Change them and run scripts 05, 08, 13, 09, 11 and 14.
 
 ## Logo
 
@@ -67,7 +67,7 @@ People set the weights themselves under Match settings. The usual ones and the r
 
 ## Parks
 
-`analysis/listed_parks.csv` is the Register of Historic Parks and Gardens in London, from Wikipedia (CC BY-SA). Set `open_to_visitors` to `no` to leave one out, then run scripts 05, 08, 09 and 11.
+`analysis/listed_parks.csv` is the Register of Historic Parks and Gardens in London, from Wikipedia (CC BY-SA). Set `open_to_visitors` to `no` to leave one out, then run scripts 05, 08, 13, 09, 11 and 14.
 
 ## Contact
 
@@ -79,7 +79,7 @@ Add a line to `analysis/universities.json` (short name, label, latitude, longitu
 
 ## Add an amenity
 
-Add the OpenStreetMap tag in `categories()` in `analysis/05_grid_amenities.py`, add a label in `KIND` in `site/app.js`, then run scripts 05, 08, 09 and 11.
+Add the OpenStreetMap tag in `categories()` in `analysis/05_grid_amenities.py`, add a label in `KIND` in `site/app.js`, then run scripts 05, 08, 13, 09, 11 and 14.
 
 ## Rebuild everything
 
@@ -93,10 +93,12 @@ Add the OpenStreetMap tag in `categories()` in `analysis/05_grid_amenities.py`, 
     python3 analysis/06_rents.py
     python3 analysis/07_pack_network.py
     python3 analysis/08_base_map.py
+    python3 analysis/13_walk_network.py
     node analysis/09_presets.js
     python3 analysis/10_halls.py
     python3 analysis/11_scene_scores.py
     python3 analysis/12_photos.py
+    python3 analysis/14_most_amenities.py
 
 Two things to know before a rebuild. The timetable file and the ONS links change, so update `service_day` in script 02, the date in script 00 and the ONS addresses. Script 06 also reads `data/raw/spareroom_index_q3_2026.json`, a list of average room rents by postcode district typed as `{"SE1": 1191}`. It is not included, because it belongs to SpareRoom.
 

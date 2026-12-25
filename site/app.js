@@ -1,4 +1,4 @@
-// Purpose: the page itself. Tabs, filters, map, ranking, search, saved searches and the "What I pay" list
+// Purpose: the page itself. Tabs, filters, map, ranking, search, the quick survey and the "What I pay" list
 {
 const $ = (i) => document.getElementById(i);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -40,15 +40,15 @@ const DRAW = {
   bike: '<circle cx="4" cy="10.500" r="2.700"/><circle cx="12" cy="10.500" r="2.700"/><path d="M4 10.500 6.300 5.500h4l1.700 5M6.300 5.500 8 10.500H4M5.300 4h1.900M9.700 3.500h1.600"/>',
 };
 const ICON = { coffee: "cup", cafe: "cup", pub: "beer", library: "book", books: "book", restaurant: "fork", bakery: "baguette", cinema: "film", stage: "note", museum: "museum", records: "record", green: "tree", park: "tree", listed: "tree", mypark: "tree", climbing: "triangle", gym: "weight", pool: "waves", supermarket: "cart", market: "stall", vintage: "shirt", bike: "bike", pharmacy: "cross", doctor: "cross" };
-const START = { uni: "lse", place: null, home: null, fr: 1150, useBike: true, fb: 20, style: "quiet", fe: false, useTransit: true, ft: 35, time: "peak", fd: true, join: "either", walk: 15, need: { coffee: 5, pub: 3, library: 1 }, fm: false, mode: "match", base: "soft", show: "transit", halls: false, park: "", only: { transit: false, bike: false }, w: { transit: 10, rent: 45, bike: 35, places: 10 }, k: {}, scene: "", rb: "median" };
-let S = structuredClone(START), D, B, T, HOME = null, pick = null, places = null, net = null, Z = { x: 0, y: 0, k: 1.7 }, moved = false, showAll = false, rows = [], PAID = {}, halls = null, hall = null, ROOM = null, ASKED = null, allHalls = false, TAGS = [];
+const START = { uni: "lse", place: null, fr: 1150, useBike: true, fb: 20, style: "quiet", fe: false, useTransit: true, ft: 35, time: "peak", fd: true, useWalk: true, fw: 30, join: "either", walk: 15, need: { coffee: 5, pub: 3, library: 1 }, fm: false, mode: "match", base: "soft", show: "transit", halls: false, park: "", only: { transit: false, bike: false }, w: { transit: 10, rent: 45, bike: 35, places: 10 }, k: {}, scene: "", rb: "median", adv: false };
+let S = structuredClone(START), D, B, T, pick = null, places = null, net = null, Z = { x: 0, y: 0, k: 1.7 }, moved = false, showAll = false, rows = [], PAID = {}, halls = null, hall = null, ROOM = null, ASKED = null, allHalls = false, TAGS = [];
 
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const say = (t) => ($("status").textContent = t);
 
 // Large files wait until the first map is on screen
 const once = (f) => { let w; return () => (w ||= f().catch((e) => { w = null; throw e; })); };
-const engine = once(() => Promise.all([load("transit"), load("cycle")]).then(([a, b]) => (net = { t: Engine.loadTransit(a), c: Engine.loadCycle(b) })));
+const engine = once(() => Promise.all([load("transit"), load("cycle"), load("walk")]).then(([a, b, c]) => (net = { t: Engine.loadTransit(a), c: Engine.loadCycle(b), w: Engine.loadWalk(c) })));
 let photos = null, HITS = [], VIEW = null, peeking = null;
 const photoData = once(() => load("photos").then((p) => (photos = p)));
 const placeData = once(() => load("places").then((p) => (places = p)));
@@ -64,7 +64,11 @@ const label = (k) => (k == "mypark" ? S.park || KIND[k][0] : KIND[k][0]);
 const spots = (k) => (PARKS[k] ? D.parks.filter(PARKS[k]).map((p) => [0, p[0], p[1], p[2], p]) : places.places.filter((p) => p[0] == D.kinds.indexOf(k)));
 const have = (c, k) => PARKS[k] ? inReach(c, k).length : c.n[D.kinds.indexOf(k)][D.steps.indexOf(S.walk)];
 const wants = () => Object.keys(S.need);
-const both = () => S.useBike && S.useTransit;
+// Ways to travel: setting that turns each one on, and whether a hexagon is within its limit
+const WAYS = { useBike: (c) => c.b <= S.fb, useTransit: (c) => c.t <= S.ft && (!S.fd || c.back), useWalk: (c) => c.w <= S.fw };
+const used = () => Object.keys(WAYS).filter((k) => S[k]);
+// One result per way in use. With none in use the trip does not matter
+const tripFits = (ok) => !ok.length || (S.join == "all" ? ok.every(Boolean) : ok.some(Boolean));
 // 1 when comfortably inside a limit, 0.6 right at the limit, 0 a little beyond it
 const fits = (v, easy, limit, end) => (v <= easy ? 1 : v <= limit ? 1 - (0.4 * (v - easy)) / (limit - easy) : 0.6 * clamp((end - v) / (end - limit)));
 // Overall match, out of 100. The person sets the weights under Match settings
@@ -72,24 +76,25 @@ const USUAL = { transit: 10, rent: 45, bike: 35, places: 10 };
 // Which rent stands for an area: button, name in the card, meaning, value
 const RENTS = { median: ["Median", "median", "Half of rooms cost less.", (c) => c.mid], average: ["Average", "average", "A few dear rooms pull it up.", (c) => c.avg], low: ["25%", "25% rent", "Optimist: only a quarter of rooms cost less.", (c) => c.box[1]], high: ["75%", "75% rent", "Pessimist: three quarters of rooms cost less.", (c) => c.box[2]] };
 const PRESET = { usual: ["Usual", USUAL], commute: ["Commute first", { transit: 65, rent: 20, bike: 10, places: 5 }], rent: ["Rent first", { transit: 25, rent: 60, bike: 5, places: 10 }], cyclist: ["Cyclist", { transit: 10, rent: 30, bike: 50, places: 10 }], places: ["Neighbourhood first", { transit: 25, rent: 25, bike: 5, places: 45 }] };
-// With one way to travel switched off, the other one takes its weight
-const weights = () => ({ rent: S.w.rent, places: wants().length ? S.w.places : 0, transit: S.useTransit ? S.w.transit + (S.useBike ? 0 : S.w.bike) : 0, bike: S.useBike ? S.w.bike + (S.useTransit ? 0 : S.w.transit) : 0 });
+// With one way to travel switched off, the other one takes its weight. Walking has no weight of its own next to them:
+// a place within an easy walk counts at least as good as an easy ride
+const weights = () => ({ rent: S.w.rent, places: wants().length ? S.w.places : 0, transit: S.useTransit ? S.w.transit + (S.useBike ? 0 : S.w.bike) : 0, bike: S.useBike ? S.w.bike + (S.useTransit ? 0 : S.w.transit) : 0, foot: S.useWalk && !S.useBike && !S.useTransit ? S.w.bike + S.w.transit : 0 });
 const care = (k) => S.k[k] ?? 5;
 function match(c, w) {
-  const all = w.rent + w.places + w.transit + w.bike; if (!all) return 0;
-  return (100 * (w.rent * fits(c.rent || 1700, S.fr * 0.75, S.fr, S.fr * 1.15) + w.places * c.fm + w.transit * fits(c.t, S.ft * 0.5, S.ft, S.ft * 1.3) + w.bike * fits(c.b, S.fb * 0.5, S.fb, S.fb * 1.4))) / all;
+  const all = w.rent + w.places + w.transit + w.bike + w.foot; if (!all) return 0;
+  const foot = S.useWalk ? fits(c.w, S.fw * 0.5, S.fw, S.fw * 1.3) : 0, mix = (v) => (!S.useWalk ? v : S.join == "all" ? (v + foot) / 2 : Math.max(v, foot));
+  return (100 * (w.rent * fits(c.rent || 1700, S.fr * 0.75, S.fr, S.fr * 1.15) + w.places * c.fm + w.transit * mix(fits(c.t, S.ft * 0.5, S.ft, S.ft * 1.3)) + w.bike * mix(fits(c.b, S.fb * 0.5, S.fb, S.fb * 1.4)) + w.foot * foot)) / all;
 }
 function measure() {
   const w = wants(), share = weights(), cares = w.reduce((t, k) => t + care(k), 0);
   for (const c of D.cells) {
     c.mid ??= c.rent ?? 0; c.rent = c.mid ? RENTS[S.rb][3](c) : null;
-    c.b = electric(T[S.style][c.i] ?? 999); c.usual = T[S.time == "peak" ? "peak" : "off"][c.i] ?? 999; c.alone = T[S.time == "peak" ? "alone" : "aloneOff"][c.i]; c.t = c.usual + c.alone[0]; c.l = T.lines[c.i];
+    c.b = electric(T[S.style][c.i] ?? 999); c.usual = T[S.time == "peak" ? "peak" : "off"][c.i] ?? 999; c.alone = T[S.time == "peak" ? "alone" : "aloneOff"][c.i]; c.t = c.usual + c.alone[0]; c.l = T.lines[c.i]; c.w = T.walk[c.i] ?? 999;
     c.back = c.l.filter((l) => !l[1]).length > 1 || c.l.some((l) => l[1]);
     c.met = w.filter((k) => have(c, k) >= S.need[k]).length;
     c.fm = cares ? w.reduce((t, k) => t + care(k) * clamp(have(c, k) / S.need[k]), 0) / cares : 1;
     c.s = match(c, share);
-    const okB = c.b <= S.fb, okT = c.t <= S.ft && (!S.fd || c.back);
-    const travel = both() ? (S.join == "all" ? okB && okT : okB || okT) : S.useBike ? okB : S.useTransit ? okT : true;
+    const travel = tripFits(used().map((k) => WAYS[k](c)));
     // near: the trip and the rent fit, but a place on foot is missing
     c.near = travel && (c.rent || 9999) <= S.fr; c.ok = c.near && !c.few && c.met >= w.length - (S.fm ? 1 : 0);
   }
@@ -99,6 +104,7 @@ const MODES = {
   match: ["Overall match", (c) => c.s, 95, 35, ["Best", "", "Weakest"]],
   bike: ["Cycling time", (c) => c.b, 5, 40, ["5 min", "20", "40 or more"]],
   transit: ["Transit time", (c) => c.t, 10, 60, ["10 min", "35", "60 or more"]],
+  walk: ["Walking time", (c) => c.w, 5, 60, ["5 min", "30", "60 or more"]],
   score: ["15 minute score", (c) => c.fm * 100, 100, 0, ["All of it", "Half", "None"]],
   fastest: ["Fastest of bike or transit", (c) => Math.min(c.b, c.t), 5, 50, ["5 min", "28", "50 or more"]],
   lines: ["Direct lines", (c) => c.l.reduce((n, l) => n + (l[1] ? 2 : 1), 0), 5, 0, ["5 or more", "", "None"]],
@@ -143,7 +149,7 @@ function view() {
     return `<text class="${cls}" transform="translate(${px(x)} ${py(y)}) scale(${unit})" y="${dy}" text-anchor="middle">${esc(n)}</text>`;
   };
   const pin = (p, n, c) => { const X = (px(p[1]) - box[0]) * k, Y = (py(p[0]) - box[1]) * k; taken.push([X + 30, Y, 45]); return `<g transform="translate(${px(p[1])} ${py(p[0])}) scale(${unit})"><path d="M0 0C-4-8-11-13-11-21a11 11 0 0 1 22 0C11-13 4-8 0 0z" fill="${c}" stroke="var(--panel)" stroke-width="2"/><circle cy="-21" r="4" fill="var(--panel)"/><text x="15" y="-16" style="font-weight:900;font-size:16px">${esc(n)}</text></g>`; };
-  const big = Z.k * Math.min(w, h) > 1000, rail = S.base == "rail" && B.rail, pins = pin([T.lat, T.lon], goal().split(",")[0], "var(--red)") + (ROOM ? pin([ROOM.info.lat, ROOM.info.lon], "This room", "var(--main)") : "") + (HOME ? pin([S.home.lat, S.home.lon], "Home now", "var(--ink)") : "");
+  const big = Z.k * Math.min(w, h) > 1000, rail = S.base == "rail" && B.rail, pins = pin([T.lat, T.lon], goal().split(",")[0], "var(--red)") + (ROOM ? pin([ROOM.info.lat, ROOM.info.lon], "This room", "var(--main)") : "");
   houses(taken, box, k);
   const stops = rail ? B.rail.stations.filter((q) => inside(q[1], q[2])) : [];
   $("labels").innerHTML = stops.map((q) => `<circle cx="${px(q[1])}" cy="${py(q[2])}" r="${(big ? 3.4 : 2.4) * unit}" fill="#fff" stroke="#22331f" stroke-width="${1.4 * unit}"/>`).join("") + LABEL.filter((l) => l[3] || big).map((l) => text(l[1], l[2], l[0])).join("") + (rail && Z.k > 2.4 ? stops.map((q) => text(q[1], q[2], q[0].replace(/ (Underground|DLR|Rail) Station$/, ""), "st", -9)).join("") : "") + (!rail && big ? B.park_names.filter((q) => q[3] > 90 / Z.k).map((q) => text(q[1], q[2], q[0], "pk")).join("") : "") + pins;
@@ -282,7 +288,14 @@ function paint() {
   $("ticks").innerHTML = shown()[4].map((t) => `<span>${t}</span>`).join("");
   $("oTransit").checked = S.only.transit; $("oBike").checked = S.only.bike;
   $("scenes").hidden = S.mode != "score"; for (const b of $("scenes").children) b.setAttribute("aria-pressed", b.dataset.s == scene());
-  $("count").innerHTML = scene() ? `<b>${SCENE[S.scene][0]}</b>, whatever the rent or the trip. <span class="more">Each dot is a ${SCENE[S.scene][1]}. Zoom in to read the scores.</span>` : only() ? `<b>${S.only.transit && S.only.bike ? "Fastest trip" : S.only.bike ? "Cycling time" : "Transit time"}</b>, whatever the rent or the places.` : n ? `<b>${names.size}</b> ${names.size == 1 ? "area fits" : "areas fit"}. ${half ? '<span class="more">Paler ones fit your trip and rent, but miss a place you chose or have few homes.</span>' : pick ? "" : "Tap a bright hexagon to look closer."}` : half ? "Paler ones fit your trip and rent, but miss a place you chose or have few homes." : "Nothing fits yet. Try a higher rent or a longer trip.";
+  $("count").innerHTML = scene() ? `<b>${SCENE[S.scene][0]}</b>, whatever the rent or the trip. <span class="more">Each dot is a ${SCENE[S.scene][1]}. Zoom in to read the scores.</span>` : only() ? `<b>${S.only.transit && S.only.bike ? "Fastest trip" : S.only.bike ? "Cycling time" : "Transit time"}</b>, whatever the rent or the places.` : n ? `<b>${names.size}</b> ${names.size == 1 ? "area fits" : "areas fit"}. ${half ? '<span class="more">Paler ones fit your trip and rent, but miss a place you chose or have few homes.</span>' : pick ? "" : "Tap a bright hexagon to look closer."}` : half ? lacking() : "Nothing fits yet. Try a higher rent or a longer trip.";
+}
+
+// When the trip and the rent fit somewhere but the places do not, say which place is missing and the most there is
+function lacking() {
+  const near = D.cells.filter((c) => c.near && !c.few), few = near.length ? wants().map((k) => [k, Math.max(...near.map((c) => have(c, k)))]).filter(([k, n]) => n < S.need[k]) : [];
+  if (!near.length) return "Paler ones fit your trip and rent, but have few homes.";
+  return few.length ? `No area within your rent and trip has ${few.map(([k]) => `<b>${esc(amount(S.need[k], k))}</b>`).join(" or ")}. The most is ${few.map(([k, n]) => (n ? esc(amount(n, k)) : "none")).join(" and ")}.` : "No area within your rent and trip has all your places together. Ask for fewer, or let one be missing.";
 }
 
 /* Selected hexagon */
@@ -298,14 +311,16 @@ const spareroom = (d) => `https://www.spareroom.co.uk/flatshare/search.pl?search
 const google = (c, mode) => `https://www.google.com/maps/dir/?api=1&origin=${c.lat},${c.lon}&destination=${T.lat},${T.lon}&travelmode=${mode}`;
 const plain = (d) => d.replace(/^([A-Z]+\d+)[A-Z]$/, "$1");
 let opened = "";
+// Walking joins the card when it is in use and takes an hour at most
+const onFoot = (c) => S.useWalk && c.w <= 60, footText = (m) => (m > 60 ? "Over 60" : m);
 function detail() {
   if (hall) return showHall(halls.indexOf(hall)); const c = pick, box = $("sel"); box.hidden = !c; $("route").innerHTML = ""; TAGS = []; tags(); if (!c) return dots();
   const e = (v) => (v == null ? "over 90" : Math.round(electric(v))), steps = T.steps[c.i];
   const near = (k) => { if (!places) return ""; const id = D.kinds.indexOf(k); return places.places.filter((p) => p[0] == id && p[1]).map((p) => [Math.hypot((p[2] - c.lat) * KY, (p[3] - c.lon) * KX) * 1.27, p[1]]).filter((p) => p[0] < S.walk * 75).sort((a, b) => a[0] - b[0]).slice(0, 5).map((p) => `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p[1] + ", " + c.area + ", London " + plain(c.district))}" target="_blank" rel="noopener">${esc(p[1])}</a>`).join(", "); };
   const h = D.history[c.borough] || D.history.E09000033, g = D.growth[c.borough] ?? 0.02, paid = PAID[c.district]?.room || PAID[plain(c.district)]?.room, fold = (id, t, body) => `<details data-d="${id}"${opened == id ? " open" : ""}><summary>${t}</summary>${body}</details>`;
   box.innerHTML = `<button class="close" id="shut" aria-label="Close">×</button><h2>${esc(c.area)}</h2><p class="hint">${esc(c.district)}, to ${esc(goal())}</p>${c.few ? '<p class="hint">Mostly park, offices or campus, so few rooms are found here.</p>' : ""}
-<div class="trio"><div><b>${c.rent ? money(c.rent) : "?"}</b>${RENTS[S.rb][1]}</div><button data-show="bike" aria-pressed="${S.show == "bike"}"><b>${Math.round(c.b)} min</b>by bike</button><button data-show="transit" aria-pressed="${S.show == "transit"}"><b>${c.t > 900 ? "90+" : c.t} min</b>transit</button></div><div class="trip" id="trip"></div>${c.alone[1] ? `<div class="alone"><b>This trip depends on one bus, the ${esc(c.alone[1])}</b>, about every ${c.alone[2]} min. It takes ${c.usual} min on a normal day, and we add ${c.alone[0]} because one missing bus costs you a whole gap.<span id="without"></span></div>` : ""}
-${fold("go", "Getting there", `<table><tr><td>Bike, quiet route<small>${T.km[c.i]} km</small></td><td>${e(T.quiet[c.i])} min</td></tr><tr><td>Bike, main roads<small>${T.kmd[c.i]} km</small></td><td>${e(T.direct[c.i])} min</td></tr><tr><td>Transit at peak, normal day<small>${esc(steps.map((s) => `${stepName(s)} from ${s[2]} to ${s[3]}`).join(", then ")) || "Walk"}</small></td><td>${T.peak[c.i] ?? "90+"} min</td></tr><tr><td>Transit off peak, normal day</td><td>${T.off[c.i] ?? "90+"} min</td></tr><tr><td>Direct lines<small>${esc(c.l.slice(0, 8).map((l) => `${lineName(l)}, ${l[2]} min walk, ${Math.round(l[3])} an hour`).join("; ")) || "None close by"}</small></td><td>${c.l.length}</td></tr></table>`)}
+<div class="trio${onFoot(c) ? " four" : ""}"><div><b>${c.rent ? money(c.rent) : "?"}</b>${RENTS[S.rb][1]}</div><button data-show="bike" aria-pressed="${S.show == "bike"}"><b>${Math.round(c.b)} min</b>by bike</button><button data-show="transit" aria-pressed="${S.show == "transit"}"><b>${c.t > 900 ? "90+" : c.t} min</b>transit</button>${onFoot(c) ? `<button data-show="walk" aria-pressed="${S.show == "walk"}"><b>${c.w} min</b>on foot</button>` : ""}</div><div class="trip" id="trip"></div>${c.alone[1] ? `<div class="alone"><b>This trip depends on one bus, the ${esc(c.alone[1])}</b>, about every ${c.alone[2]} min. It takes ${c.usual} min on a normal day, and we add ${c.alone[0]} because one missing bus costs you a whole gap.<span id="without"></span></div>` : ""}
+${fold("go", "Getting there", `<table><tr><td>Bike, quiet route<small>${T.km[c.i]} km</small></td><td>${e(T.quiet[c.i])} min</td></tr><tr><td>Bike, main roads<small>${T.kmd[c.i]} km</small></td><td>${e(T.direct[c.i])} min</td></tr><tr><td>Walking<small>${((c.w * 75) / 1000).toFixed(1)} km</small></td><td>${footText(c.w)} min</td></tr><tr><td>Transit at peak, normal day<small>${esc(steps.map((s) => `${stepName(s)} from ${s[2]} to ${s[3]}`).join(", then ")) || "Walk"}</small></td><td>${T.peak[c.i] ?? "90+"} min</td></tr><tr><td>Transit off peak, normal day</td><td>${T.off[c.i] ?? "90+"} min</td></tr><tr><td>Direct lines<small>${esc(c.l.slice(0, 8).map((l) => `${lineName(l)}, ${l[2]} min walk, ${Math.round(l[3])} an hour`).join("; ")) || "None close by"}</small></td><td>${c.l.length}</td></tr></table>`)}
 ${fold("near", `Within ${S.walk} minutes on foot`, `<table>${wants().map((k) => `<tr><td>${esc(label(k))}<small>${PARKS[k] ? esc(inReach(c, k).slice(0, 5).map((q) => `${D.parks[q[0]][0]}, ${q[1]} min${D.parks[q[0]][4] ? " (Grade " + D.parks[q[0]][4] + ")" : ""}`).join("; ")) : near(k)}</small></td><td class="${have(c, k) < S.need[k] ? "miss" : ""}">${have(c, k)}</td></tr>`).join("") || "<tr><td>Add what you care about in My 15 minute city.</td><td></td></tr>"}</table><p class="hint" style="padding-bottom:8px">The nearest five. Tap a name for its stars and reviews on Google Maps.</p>${sceneFacts(c)}`)}
 ${fold("rent", "Rent here", c.rent ? `<p>We estimate that half of rooms cost less than <b>${money(c.mid)}</b>, bills included. The middle half goes from ${money(c.box[1])} to ${money(c.box[2])}, and the average is ${money(c.avg)}.</p>${whiskers(c)}<p>The median could be about ${money(c.mid * (1 + g / 2) ** 0.75)} by August 2027.</p>${spark(c, h)}<p>${paid ? `People in ${esc(plain(c.district))} told us they pay ${money(paid.median)}, from ${paid.n} answers.` : `Nobody has shared enough for ${esc(plain(c.district))} yet.`} <button class="link" id="toPay">Add what you pay</button></p>` : "<p>Not enough data here.</p>")}
 <div class="links"><a href="${esc(spareroom(c.district))}" target="_blank" rel="noopener">Rooms up to ${money(S.fr)} on SpareRoom</a><a href="${esc(google(c, "bicycling"))}" target="_blank" rel="noopener">This ride in Google Maps</a><a href="${esc(google(c, "transit"))}" target="_blank" rel="noopener">Transit in Google Maps</a></div>`;
@@ -358,6 +373,14 @@ function route() {
     const way = Engine.cyclePath(net.c, net.ride, c.i); $("route").innerHTML = line(path([way]), "#2f5a38"); const m = way[way.length >> 1]; TAGS = [[m[0], m[1], name, "#2f5a38"]];
     return tags();
   }
+  if (S.show == "walk" && onFoot(c)) {
+    const name = `Walk, ${c.w} min`; $("trip").innerHTML = chip(name, "#56654c", `${((c.w * 75) / 1000).toFixed(1)} km`);
+    if (!net) return tags();
+    const key = T.lat + "|" + T.lon; if (net.wkey != key) { net.foot = Engine.walkTo(net.w, T.lat, T.lon); net.wkey = key; }
+    const way = [[c.lon, c.lat], ...Engine.walkPath(net.w, net.foot, c.i), [T.lon, T.lat]];
+    $("route").innerHTML = l(path([way]), "var(--panel)", 9) + l(path([way]), "#56654c", 5, 'stroke-dasharray="0.1 8"');
+    return tags();
+  }
   let steps = T.steps[c.i], drawn = null;
   if (net && steps.length) {
     const period = S.time == "peak" ? "peak" : "offpeak", key = T.lat + "|" + T.lon + "|" + period; if (net.tkey != key) { net.trip = Engine.transitTo(net.t, T.lat, T.lon, period); net.tkey = key; }
@@ -377,17 +400,17 @@ function tags() {
 }
 
 /* Ranking */
-const COL = ["Area", "Room estimate", "Cycling", "Transit", "Direct lines", "Your 15 minutes", "Match"];
+const COL = ["Area", "Room estimate", "Cycling", "Transit", "Walking", "Direct lines", "Your 15 minutes", "Match"];
 function rowOf(name, C, now) {
   const count = {}; C.forEach((c) => c.l.forEach((l) => { const k = l[1] + "|" + l[0]; count[k] = (count[k] || 0) + 1; }));
   const lines = Object.keys(count).filter((k) => count[k] >= C.length / 2).map((k) => lineName([k.slice(2), +k[0]])).sort((a, b) => a.startsWith("Bus") - b.startsWith("Bus")), r = C.filter((c) => c.rent).map((c) => c.rent), nb = "\u00a0min";
-  return { Area: name, "Room estimate": r.length ? money(Math.round(mean(r) / 5) * 5) : "No data", Cycling: Math.round(mean(C.map((c) => c.b))) + nb, Transit: Math.round(mean(C.map((c) => c.t))) + nb, "Direct lines": lines.slice(0, 6).join(", ") + (lines.length > 6 ? ` and ${lines.length - 6} more` : "") || "Varies by street", "Your 15 minutes": wants().map((k) => `${label(k)} ${Math.round(mean(C.map((c) => have(c, k))))}`).join(", ") || "Nothing chosen", Match: String(Math.round(mean(C.map((c) => c.s)))), now, s: mean(C.map((c) => c.s)) };
+  return { Area: name, "Room estimate": r.length ? money(Math.round(mean(r) / 5) * 5) : "No data", Cycling: Math.round(mean(C.map((c) => c.b))) + nb, Transit: Math.round(mean(C.map((c) => c.t))) + nb, Walking: footText(Math.round(mean(C.map((c) => c.w)))) + nb, "Direct lines": lines.slice(0, 6).join(", ") + (lines.length > 6 ? ` and ${lines.length - 6} more` : "") || "Varies by street", "Your 15 minutes": wants().map((k) => `${label(k)} ${Math.round(mean(C.map((c) => have(c, k))))}`).join(", ") || "Nothing chosen", Match: String(Math.round(mean(C.map((c) => c.s)))), now, s: mean(C.map((c) => c.s)) };
 }
 function rank() {
   const g = {}; D.cells.filter((c) => c.ok).forEach((c) => (g[c.area] ??= []).push(c));
   rows = Object.entries(g).map(([a, C]) => rowOf(a, C)).sort((a, b) => b.s - a.s);
-  const shown = rows.slice(0, showAll ? 999 : 12); if (HOME) shown.push(rowOf("Home now, " + HOME.area, [HOME], 1));
-  $("rows").innerHTML = shown.map((r) => `<tr${r.now ? ' class="now"' : ""}>${COL.map((k) => `<td data-l="${k}">${k == "Area" && !r.now ? `<button data-a="${esc(r[k])}">${esc(r[k])}</button>` : esc(r[k])}</td>`).join("")}</tr>`).join("") || '<tr><td colspan="7">No area fits all of this. Raise your rent or a travel time, or let one thing be missing.</td></tr>';
+  const shown = rows.slice(0, showAll ? 999 : 12);
+  $("rows").innerHTML = shown.map((r) => `<tr${r.now ? ' class="now"' : ""}>${COL.map((k) => `<td data-l="${k}">${k == "Area" && !r.now ? `<button data-a="${esc(r[k])}">${esc(r[k])}</button>` : esc(r[k])}</td>`).join("")}</tr>`).join("") || '<tr><td colspan="8">No area fits all of this. Raise your rent or a travel time, or let one thing be missing.</td></tr>';
   $("rankh").textContent = rows.length ? `${rows.length} ${rows.length == 1 ? "area fits" : "areas fit"}, for ${goal()}` : "No area fits yet"; $("amth").textContent = `Within ${S.walk} minutes`;
   $("more").hidden = rows.length <= 12; $("more").textContent = showAll ? "Show the first 12" : `Show all ${rows.length}`;
 }
@@ -398,48 +421,50 @@ $("more").onclick = () => { showAll = !showAll; rank(); };
 const seg = (id, options, key) => { $(id).innerHTML = options.map(([v, l]) => `<button class="btn" data-v="${v}" aria-pressed="${S[key] == v}">${l}</button>`).join(""); $(id).onclick = (e) => { const v = e.target.dataset.v; if (v == null) return; S[key] = key == "walk" ? +v : v; if (key == "style") S.show = "bike"; if (key == "time") S.show = "transit"; draw(); $(id).querySelector(`[data-v="${v}"]`).focus(); }; };
 // Past the highest typical rent, or past the longest trip, a higher limit adds no new places
 function limits() {
-  const rent = Math.max(...D.cells.map((c) => c.rent || 0)), trip = Math.max(...D.cells.map((c) => (c.t < 900 ? c.t : 0))), ride = Math.ceil(Math.max(...D.cells.map((c) => (c.b < 900 ? c.b : 0))));
-  for (const [id, mark] of [["fr", rent], ["ft", trip], ["fb", ride]]) { const e = $(id), part = (v) => (v - e.min) / (e.max - e.min); e.style.setProperty("--p", part(S[id])); e.style.setProperty("--m", mark < +e.max ? part(mark) : 2); }
+  const rent = Math.max(...D.cells.map((c) => c.rent || 0)), trip = Math.max(...D.cells.map((c) => (c.t < 900 ? c.t : 0))), ride = Math.ceil(Math.max(...D.cells.map((c) => (c.b < 900 ? c.b : 0)))), foot = Math.max(...D.cells.map((c) => (c.w < 900 ? c.w : 0)));
+  for (const [id, mark] of [["fr", rent], ["ft", trip], ["fb", ride], ["fw", foot]]) { const e = $(id), part = (v) => (v - e.min) / (e.max - e.min); e.style.setProperty("--p", part(S[id])); e.style.setProperty("--m", mark < +e.max ? part(mark) : 2); }
   $("pr").hidden = S.fr <= rent; $("pr").innerHTML = `<b>No area has a ${{ median: "median rent", average: "average rent", low: "lower 25% rent", high: "higher 75% rent" }[S.rb]} above ${money(rent)}</b>, so going higher adds no new areas. Individual listings can still cost more.`;
   $("pt").hidden = S.ft <= trip; $("pt").innerHTML = `<b>No trip to ${esc(goal())} takes longer than ${trip} min</b> on this map, so going higher adds no new areas. On a bad day a single trip can still take longer.`;
 }
 function controls() {
   seg("rb", Object.entries(RENTS).map(([k, r]) => [k, r[0]]), "rb"); $("rbh").textContent = RENTS[S.rb][2];
-  seg("style", [["quiet", "Quiet route"], ["direct", "Main roads"]], "style"); seg("time", [["peak", "Peak"], ["off", "Off peak"]], "time"); seg("join", [["either", "Bike or transit"], ["all", "Both must fit"]], "join"); seg("walk", D.steps.map((s) => [s, s + " min"]), "walk");
-  // The switch always stays. With only one way to travel in use nothing is marked, and choosing brings both back
-  if (!both()) for (const b of $("join").children) b.setAttribute("aria-pressed", "false");
-  $("join").onclick = (e) => { const v = e.target.dataset.v; if (!v) return; S.join = v; S.useBike = S.useTransit = true; draw(); $("join").querySelector(`[data-v="${v}"]`).focus(); };
-  $("need").innerHTML = wants().map((k) => `<span>${esc(label(k))}</span>${k == "mypark" ? "<i></i><i></i><i></i>" : `<button class="btn" data-k="${k}" data-d="-1" aria-label="Fewer ${KIND[k][0]}">−</button><b>${S.need[k]}</b><button class="btn" data-k="${k}" data-d="1" aria-label="More ${KIND[k][0]}">+</button>`}<button class="btn x" data-k="${k}" data-d="0" aria-label="Remove ${KIND[k][0]}">×</button>`).join("");
-  $("add").innerHTML = '<option value="">Choose from the list</option>' + Object.keys(KIND).filter((k) => !(k in S.need) && !PARKS[k]).map((k) => `<option value="${k}">${KIND[k][0]}</option>`).join("");
+  seg("style", [["quiet", "Quiet route"], ["direct", "Main roads"]], "style"); seg("time", [["peak", "Peak"], ["off", "Off peak"]], "time"); seg("join", [["either", "Bike | Transit | Walking"], ["all", "All must fit"]], "join"); seg("walk", D.steps.map((s) => [s, s + " min"]), "walk");
+  document.body.classList.toggle("adv", S.adv); $("adv").setAttribute("aria-pressed", S.adv);
+  // With fewer than two ways in use nothing is marked, and choosing brings all three back
+  if (used().length < 2) for (const b of $("join").children) b.setAttribute("aria-pressed", "false");
+  $("join").onclick = (e) => { const v = e.target.dataset.v; if (!v) return; S.join = v; if (used().length < 2) S.useBike = S.useTransit = S.useWalk = true; draw(); $("join").querySelector(`[data-v="${v}"]`).focus(); };
+  $("walk").onclick = (e) => { const v = +e.target.dataset.v; if (!v) return; S.walk = v; const text = lower(); if (text) refuse("", text); draw(); $("walk").querySelector(`[data-v="${v}"]`).focus(); };
+  $("need").innerHTML = wants().map((k) => needRow(k, S.need[k]) + note(k)).join(""); $("noAdd").innerHTML = wants().includes(NO.k) ? "" : note(NO.k);
+  $("add").innerHTML = '<option value="">Choose from the list</option>' + Object.keys(KIND).filter((k) => !(k in S.need) && (!PARKS[k] || (k == "green" && !S.adv))).map((k) => `<option value="${k}">${k == "green" ? "Parks" : KIND[k][0]}</option>`).join("");
   for (const b of $("parks").children) b.setAttribute("aria-pressed", b.dataset.v in S.need);
   $("onePark").innerHTML = '<option value="">No park in particular</option>' + [...new Set(D.parks.filter((p) => p[4] || p[3] > 8).map((p) => p[0]))].sort().map((n) => `<option${n == S.park ? " selected" : ""}>${esc(n)}</option>`).join("");
-  const w = weights(), all = w.transit + w.rent + w.bike + w.places || 1;
+  const w = weights(), all = w.transit + w.rent + w.bike + w.places + w.foot || 1;
   for (const k in USUAL) { $("w-" + k).value = S.w[k]; $("wo-" + k).textContent = Math.round((100 * w[k]) / all) + "%"; }
   $("presets").innerHTML = Object.entries(PRESET).map(([k, [n, v]]) => `<button class="btn" data-p="${k}" aria-pressed="${Object.keys(v).every((q) => v[q] == S.w[q])}">${n}</button>`).join("");
   if (!$("cares").contains(document.activeElement)) $("cares").innerHTML = wants().map((k) => `<label class="f"><span>${esc(label(k))}</span><output>${["Ignored", "Little", "Little", "Less", "Less", "Normal", "More", "More", "A lot", "A lot", "Most"][care(k)]}</output><input type="range" min="0" max="10" data-c="${k}" value="${care(k)}"></label>`).join("") || '<p class="hint">Choose places under My 15 minute city first.</p>';
-  const now = Object.values(PRESET).find(([, v]) => Object.keys(v).every((q) => v[q] == S.w[q])); $("s-match").textContent = `${now ? now[0] : "Your own"}: transit ${Math.round((100 * w.transit) / all)}, rent ${Math.round((100 * w.rent) / all)}, bike ${Math.round((100 * w.bike) / all)}, places ${Math.round((100 * w.places) / all)}`;
+  const now = Object.values(PRESET).find(([, v]) => Object.keys(v).every((q) => v[q] == S.w[q])); $("s-match").textContent = `${now ? now[0] : "Your own"}: transit ${Math.round((100 * w.transit) / all)}, rent ${Math.round((100 * w.rent) / all)}, bike ${Math.round((100 * w.bike) / all)}, places ${Math.round((100 * w.places) / all)}${w.foot ? `, walking ${Math.round((100 * w.foot) / all)}` : ""}`;
   $("mode").innerHTML = Object.entries(MODES).map(([k, m]) => `<option value="${k}">${m[0]}</option>`).join(""); $("mode").value = S.mode;
-  for (const i of ["fb", "ft", "fr"]) $(i).value = S[i]; for (const i of ["fd", "fe", "fm", "useBike", "useTransit"]) $(i).checked = S[i];
-  $("ob").textContent = S.fb + " min"; $("ot").textContent = S.ft + " min"; $("or").textContent = money(S.fr); $("amh").textContent = `My ${S.walk} minute city`;
+  for (const i of ["fb", "ft", "fr", "fw"]) $(i).value = S[i]; for (const i of ["fd", "fe", "fm", "useBike", "useTransit", "useWalk"]) $(i).checked = S[i];
+  $("ob").textContent = S.fb + " min"; $("ot").textContent = S.ft + " min"; $("ow").textContent = S.fw + " min"; $("s-walk").textContent = S.useWalk ? `Up to ${S.fw} min to ${goal()}` : "Not used"; $("or").textContent = money(S.fr); $("amh").textContent = `My ${S.walk} minute city`;
   $("s-bike").textContent = S.useBike ? `Up to ${S.fb} min, ${S.style == "quiet" ? "quiet route" : "main roads"}${S.fe ? ", electric" : ""}` : "Not used"; $("s-transit").textContent = S.useTransit ? `Up to ${S.ft} min, ${S.time == "peak" ? "peak" : "off peak"}` : "Not used";
-  $("s-city").textContent = wants().map((k) => (k == "mypark" ? S.park : `${S.need[k]} ${KIND[k][1]}`)).join(", ") || "Nothing chosen yet"; $("s-save").textContent = HOME ? "Home: " + S.home.name : saved().length ? `${saved().length} saved` : "Your current home, your searches";
+  $("s-city").textContent = wants().map((k) => amount(S.need[k], k)).join(", ") || "Nothing chosen yet";
 }
-$("need").onclick = (e) => { const { k, d } = e.target.dataset; if (!k) return; if (d == "0") { delete S.need[k]; if (k == "mypark") S.park = ""; } else S.need[k] = Math.max(1, Math.min(60, S.need[k] + +d * (S.need[k] + +d >= 10 ? 5 : 1))); draw(); $("need").querySelector(`[data-k=${k}][data-d="${d}"]`)?.focus(); };
-$("parks").onclick = (e) => { const v = e.target.dataset.v; if (!v) return; if (v in S.need) delete S.need[v]; else S.need[v] = 1; draw(); $("parks").querySelector(`[data-v="${v}"]`).focus(); };
-$("onePark").onchange = () => { S.park = $("onePark").value; if (S.park) S.need.mypark = 1; else delete S.need.mypark; draw(); };
+$("need").onclick = (e) => { const { k, d } = e.target.dataset; if (!k) return; if (d == "0") { delete S.need[k]; if (k == "mypark") S.park = ""; hush(); draw(); } else step(S.need, k, +d, () => draw(), $("need")); $("need").querySelector(`[data-k=${k}][data-d="${d}"]`)?.focus(); };
+$("parks").onclick = (e) => { const v = e.target.dataset.v; if (!v) return; if (v in S.need) delete S.need[v]; else add(S.need, v); draw(); $("parks").querySelector(`[data-v="${v}"]`).focus(); };
+$("onePark").onchange = () => { S.park = $("onePark").value; delete S.need.mypark; if (S.park && !add(S.need, "mypark")) S.park = ""; draw(); };
 for (const k in USUAL) $("w-" + k).oninput = () => { S.w = { ...S.w, [k]: +$("w-" + k).value }; draw(); };
 $("presets").onclick = (e) => { const p = e.target.dataset.p; if (p) { S.w = { ...PRESET[p][1] }; draw(); $("presets").querySelector(`[data-p="${p}"]`).focus(); } };
 $("cares").oninput = (e) => { const k = e.target.dataset.c; if (!k) return; S.k = { ...S.k, [k]: +e.target.value }; e.target.previousElementSibling.textContent = ["Ignored", "Little", "Little", "Less", "Less", "Normal", "More", "More", "A lot", "A lot", "Most"][S.k[k]]; draw(); };
-$("add").onchange = () => { const k = $("add").value; if (KIND[k]) { S.need[k] = KIND[k][2]; draw(); } };
+$("add").onchange = () => { const k = $("add").value; if (KIND[k]) { add(S.need, k); draw(); } };
 $("scenes").onclick = async (e) => { const k = e.target.dataset.s; if (!k) return; S.scene = scene() == k ? "" : k; if (S.scene) await placeData().catch(() => say("The dots did not load. The scores still show.")); draw(); view(); };
 $("mode").onchange = () => { S.mode = $("mode").value; S.only = { transit: false, bike: false }; S.scene = ""; draw(); view(); };
 // Travel time alone: every hexagon keeps its full colour, whatever the rent
 for (const [id, k] of [["oTransit", "transit"], ["oBike", "bike"]]) $(id).onchange = () => { S.only = { ...S.only, [k]: $(id).checked }; S.mode = S.only.transit && S.only.bike ? "fastest" : S.only.transit ? "transit" : S.only.bike ? "bike" : "match"; S.scene = ""; draw(); view(); };
 // Opening or changing a way to travel also draws that trip for the selected hexagon
 const drawTrip = (k) => { S.show = k; store.set("fml-last-5", S); if (pick) detail(); };
-for (const [id, k] of [["d-bike", "bike"], ["d-transit", "transit"]]) $(id).ontoggle = () => $(id).open && drawTrip(k);
-for (const i of ["fb", "ft", "fr"]) $(i).oninput = () => { S[i] = +$(i).value; draw(); };
-for (const i of ["fd", "fe", "fm", "useBike", "useTransit"]) $(i).onchange = () => { S[i] = $(i).checked; if (i == "useBike" || i == "fe") S.show = "bike"; if (i == "useTransit" || i == "fd") S.show = "transit"; draw(); };
+for (const [id, k] of [["d-bike", "bike"], ["d-transit", "transit"], ["d-walk", "walk"]]) $(id).ontoggle = () => $(id).open && drawTrip(k);
+for (const i of ["fb", "ft", "fr", "fw"]) $(i).oninput = () => { S[i] = +$(i).value; draw(); };
+for (const i of ["fd", "fe", "fm", "useBike", "useTransit", "useWalk"]) $(i).onchange = () => { S[i] = $(i).checked; if (i == "useBike" || i == "fe") S.show = "bike"; if (i == "useTransit" || i == "fd") S.show = "transit"; if (i == "useWalk") S.show = S.useWalk ? "walk" : "transit"; draw(); };
 // The explanation of the four rents opens by passing over it, with the keyboard or with a tap
 const rentTip = (show) => { $("rentTip").hidden = !show; $("rentInfo").setAttribute("aria-expanded", show); };
 $("rentInfo").onpointerenter = (e) => { if (e.pointerType == "mouse") rentTip(true); };
@@ -448,10 +473,92 @@ $("rentInfo").onfocus = () => { if ($("rentInfo").matches(":focus-visible")) ren
 $("rentInfo").onblur = () => rentTip(false);
 $("rentInfo").onclick = (e) => { if (e.pointerType != "mouse") rentTip($("rentTip").hidden); };
 addEventListener("keydown", (e) => { if (e.key == "Escape") rentTip(false); });
-$("reset").onclick = () => { const { uni, place } = S; open({ ...START, uni, place }); pick = null; goTo(); };
 $("bases").innerHTML = Object.entries(BASES).map(([k, b]) => `<button data-b="${k}"><svg viewBox="0 0 60 38" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${b[1]}</svg>${b[0]}</button>`).join("");
 $("bases").onclick = (e) => { const b = e.target.closest("button")?.dataset.b; if (b) { S.base = b; setBase(); store.set("fml-last-5", S); } };
 function draw() { controls(); measure(); limits(); roomCard(); paint(); if (S.halls && halls) view(); detail(); rank(); hallList(); store.set("fml-last-5", S); }
+
+/* How many of each amenity can be asked for. "most" comes from the walking network, see analysis/14_most_amenities.py */
+const NOUN = { pub: "pubs", cafe: "cafés", green: "parks", park: "parks over 2 hectares", stage: "theatres or music venues", gym: "gyms", doctor: "doctors" };
+const SINGLE = { pub: "pub", cafe: "café", green: "park", park: "park over 2 hectares", listed: "historic listed park", stage: "theatre or music venue", climbing: "climbing gym", market: "market" };
+const amount = (n, k) => (k == "mypark" ? S.park : `${n} ${n == 1 ? SINGLE[k] || ONE[k].toLowerCase() : NOUN[k] || KIND[k][0].toLowerCase()}`);
+const alone = (k) => (k == "mypark" ? 1 : D.most[k][D.steps.indexOf(S.walk)][0]);
+// The most that one hexagon with homes has of this kind, next to everything else that was chosen
+function together(need, k) {
+  const rest = Object.keys(need).filter((q) => q != k); if (S.fm || !rest.length) return alone(k);
+  return Math.max(0, ...D.cells.filter((c) => !c.few && rest.every((q) => have(c, q) >= need[q])).map((c) => have(c, k)));
+}
+let NO = { k: null, text: "" }, noTimer;
+const note = (k) => (NO.text && NO.k == k ? `<p class="nomore" role="alert">${esc(NO.text)}</p>` : "");
+const hush = () => { clearTimeout(noTimer); NO = { k: null, text: "" }; };
+function refuse(k, text, again) { clearTimeout(noTimer); NO = { k, text }; noTimer = setTimeout(() => { hush(); (again || controls)(); }, 7000); }
+const why = (need, k, n) => { const all = alone(k), where = `within ${S.walk} minutes on foot`; return n > all ? `No area has ${all ? `more than ${amount(all, k)}` : amount(1, k).replace(/^1/, "a")} ${where}.` : `No area has ${amount(n, k)} together with your other places ${where}. ${together(need, k) ? `The most is ${together(need, k)}.` : ""}`; };
+const needRow = (k, n) => `<div class="nrow" data-row="${k}"><span>${esc(label(k))}</span>${k == "mypark" ? "<i></i><i></i><i></i>" : `<button class="btn" data-k="${k}" data-d="-1" aria-label="Fewer ${KIND[k][0]}">−</button><b>${n}</b><button class="btn" data-k="${k}" data-d="1" aria-label="More ${KIND[k][0]}">+</button>`}<button class="btn x" data-k="${k}" data-d="0" aria-label="Remove ${KIND[k][0]}">×</button></div>`;
+const shake = (box, k) => box.querySelector(`[data-row="${k}"]`)?.classList.add("shake");
+// One more or one less. Past ten it moves by five. At the limit the row shakes and says why
+function step(need, k, d, redraw, box) {
+  const n = need[k], top = Math.min(alone(k), together(need, k)), by = d > 0 ? (n >= 10 ? 5 : 1) : n > 10 ? 5 : 1; hush();
+  if (d > 0 && n >= top) { refuse(k, why(need, k, n + 1), redraw); redraw(); return shake(box, k); }
+  need[k] = d > 0 ? Math.min(top, n + by) : Math.max(1, n - by); redraw();
+}
+// A new kind starts at its usual number, or at the most that exists next to the others
+function add(need, k, again) {
+  const top = Math.min(alone(k), together(need, k)); hush(); if (!top) { refuse(k, why(need, k, 1), again); return false; }
+  need[k] = Math.min(KIND[k][2], top); return true;
+}
+// A shorter walk reaches fewer places, so numbers that no longer exist come down
+function lower() {
+  const less = []; for (const k of wants()) { const top = alone(k); if (S.need[k] <= top) continue; if (top) S.need[k] = top; else delete S.need[k]; less.push(top ? amount(top, k) : `no ${NOUN[k] || KIND[k][0].toLowerCase()}`); }
+  return less.length ? `Within ${S.walk} minutes the most is ${less.join(" and ")}, so your numbers were lowered.` : "";
+}
+
+/* Advanced parameters. Off, the page uses the usual values for everything it hides and remembers the person's own */
+const HIDDEN = ["rb", "fd", "w", "k", "join"], FINE = ["park", "listed", "mypark"];
+function simple() {
+  S.adv = false; const special = Object.fromEntries(FINE.filter((k) => k in S.need).map((k) => [k, S.need[k]]));
+  const green = Object.keys(special).length > 0 && !("green" in S.need);
+  S.kept ??= { ...Object.fromEntries(HIDDEN.map((k) => [k, S[k]])), special, park: S.park, green };
+  for (const k of HIDDEN) S[k] = structuredClone(START[k]); for (const k of FINE) delete S.need[k]; S.park = "";
+  // Someone who asked for one kind of park still wants a park
+  if (green) S.need.green = 1;
+}
+function advanced() { const { special, park, green, ...own } = S.kept || {}; S.adv = true; Object.assign(S, own); if (green) delete S.need.green; if (special) { S.park = park; Object.assign(S.need, special); } delete S.kept; }
+$("adv").onclick = () => { S.adv ? simple() : advanced(); if (!S.adv) $("d-match").open = false; draw(); };
+
+/* Quick survey: three questions, one at a time. Nothing changes on the map until the last button */
+const ASK = { useBike: ["Bike", "fb"], useTransit: ["Bus, train or tube", "ft"], useWalk: ["On foot", "fw"] };
+let Q = null;
+function survey() {
+  const box = $("survey"), last = Q.at == 2;
+  const body = [
+    () => `<h2 id="askH">What rent would you like to pay?</h2><p class="hint">A month, for a room in a shared home, bills included.</p><output class="big">${money(Q.fr)}</output><input type="range" class="wide" data-r="fr" min="650" max="2100" step="10" value="${Q.fr}" aria-label="Rent a month">`,
+    () => `<h2 id="askH">How long can you travel to ${esc(goal())}?</h2><p class="hint">Tick what you would use. Grey ones are not counted.</p>${Object.entries(ASK).map(([k, [name, v]]) => `<div class="way${Q[k] ? "" : " grey"}"><label><input type="checkbox" data-w="${k}"${Q[k] ? " checked" : ""}>${name}</label><output>${Q[k] ? Q[v] + " min" : "Not counted"}</output><input type="range" data-r="${v}" data-of="${k}" min="${$(v).min}" max="${$(v).max}" value="${Q[v]}" aria-label="${name}, minutes at most"></div>`).join("")}`,
+    () => `<h2 id="askH">What do you want close to home?</h2><p class="hint">Choose what you care about most, and how many within ${S.walk} minutes on foot.</p><div class="need">${Object.keys(Q.need).map((k) => needRow(k, Q.need[k]) + note(k)).join("")}</div>${NO.k && !(NO.k in Q.need) ? note(NO.k) : ""}<div class="chips">${Object.keys(KIND).filter((k) => !(k in Q.need) && !FINE.includes(k)).map((k) => `<button type="button" class="btn" data-add="${k}">${k == "green" ? "Parks" : esc(KIND[k][0])}</button>`).join("")}</div>`,
+  ][Q.at]();
+  box.innerHTML = `<div class="sheet"><button type="button" class="close" data-go="close" aria-label="Close">×</button><small>${Q.at + 1} of 3</small>${body}<div class="next">${Q.at ? '<button type="button" class="btn" data-go="back">Back</button>' : "<span></span>"}<button type="button" class="btn go" data-go="${last ? "done" : "next"}">${last ? "Show my areas" : "Next"}</button></div></div>`;
+}
+$("askOpen").onclick = () => {
+  hush(); const first = !S.asked; Q = { at: 0, fr: S.fr, fb: S.fb, ft: S.ft, fw: S.fw, useBike: !first && S.useBike, useTransit: !first && S.useTransit, useWalk: !first && S.useWalk, need: first ? {} : Object.fromEntries(Object.entries(S.need).filter(([k]) => !FINE.includes(k))) };
+  survey(); $("survey").showModal();
+};
+$("survey").oninput = (e) => {
+  const { r, of, w } = e.target.dataset, row = e.target.closest(".way");
+  if (w) { Q[w] = e.target.checked; survey(); $("survey").querySelector(`[data-w="${w}"]`).focus(); return; }
+  if (!r) return; Q[r] = +e.target.value;
+  // Moving a grey slider also ticks it
+  if (row) { Q[of] = true; row.classList.remove("grey"); row.querySelector("[data-w]").checked = true; row.querySelector("output").textContent = Q[r] + " min"; } else $("survey").querySelector(".big").textContent = money(Q[r]);
+};
+$("survey").onclick = (e) => {
+  if (e.target == $("survey")) return $("survey").close();
+  const { go, k, d, add: more } = e.target.dataset, again = () => { if (Q?.at == 2) survey(); };
+  if (more) { add(Q.need, more, again); survey(); return $("survey").querySelector(`[data-k="${more}"][data-d="1"]`)?.focus(); }
+  if (k) { if (d == "0") { delete Q.need[k]; hush(); survey(); } else step(Q.need, k, +d, survey, $("survey")); return $("survey").querySelector(`[data-k="${k}"][data-d="${d}"]`)?.focus(); }
+  if (go == "close") return $("survey").close();
+  if (go == "next" || go == "back") { Q.at += go == "next" ? 1 : -1; hush(); survey(); return $("survey").querySelector(".go").focus(); }
+  if (go != "done") return;
+  const { at, need, ...own } = Q; Object.assign(S, own, { need: { ...need, ...Object.fromEntries(Object.entries(S.need).filter(([k]) => S.adv && FINE.includes(k))) }, asked: true, join: "either", mode: "match", scene: "", only: { transit: false, bike: false } });
+  S.show = S.useTransit ? "transit" : S.useBike ? "bike" : S.useWalk ? "walk" : "transit"; $("survey").close(); tab("map"); pick = null; draw(); view();
+};
+$("survey").addEventListener("close", () => { Q = null; hush(); controls(); });
 
 /* One listing, sent by the Chrome side panel. The panel has a #room card, the public page does not */
 // The Thames is the widest water on the map. Hexagons on the other bank are not neighbours
@@ -475,7 +582,7 @@ function roomCard() {
   const { info, cells } = ROOM, c = cells[0], span = (f) => { const v = cells.map(f).filter((x) => x < 900).map(Math.round), a = Math.min(...v), b = Math.max(...v); return !v.length ? "90+" : a == b ? a : `${a} to ${b}`; };
   const cost = info.rents?.length ? Math.min(...info.rents) : null, top = cost && Math.max(...info.rents), typical = mean(cells.map((q) => q.mid)), at = [0, 1, 2, 3].map((i) => mean(cells.map((q) => q.box[i])));
   const place = cost < at[0] ? "cheaper than 9 in 10 rooms here" : cost < at[1] ? "in the cheapest quarter here" : cost <= at[2] ? "in the usual range here" : cost <= at[3] ? "in the dearest quarter here" : "dearer than 9 in 10 rooms here", gap = Math.round(cost - typical);
-  const goodT = cells.some((q) => q.t <= S.ft && (!S.fd || q.back)), goodB = cells.some((q) => q.b <= S.fb), trip = !both() ? (S.useBike ? goodB : goodT) : S.join == "all" ? goodB && goodT : goodB || goodT, missing = wants().filter((k) => have(c, k) < S.need[k]);
+  const trip = tripFits(used().map((k) => cells.some(WAYS[k]))), missing = wants().filter((k) => have(c, k) < S.need[k]);
   const line = (ok, t) => `<li class="${ok ? "yes" : "no"}">${t}</li>`, score = Math.round(mean(cells.map((q) => match({ ...q, rent: cost || q.rent }, weights()))));
   box.innerHTML = `<h2>${esc(info.title || "This room")}</h2><p class="hint">${esc([info.area, info.district].filter(Boolean).join(", ") || c.area)}, to ${esc(goal())}</p>
 <div class="trio"><div><b>${cost ? money(cost) : "?"}</b>${top > cost ? `to ${money(top)} a month` : "a month"}</div><div><b>${span((q) => q.t)}</b>min transit</div><div><b>${span((q) => q.b)}</b>min by bike</div></div>
@@ -513,12 +620,12 @@ $("cGmail").onclick = () => { if (!written()) return; const m = letter(); window
 $("cCopy").onclick = async () => { try { await navigator.clipboard.writeText(MAIL); $("cMsg").textContent = "Address copied."; } catch { $("cMsg").textContent = "Please copy it by hand: " + MAIL; } };
 $("toContact").onclick = () => tab("contact");
 
-/* Destination, home and search */
+/* Destination and search */
 async function goTo(first) {
   const known = !S.place; say(known ? "Loading " + goal() : "Working out every journey to " + S.place.name);
   try {
     if (known) T = Engine.grow(await load("to/" + S.uni));
-    else { const n = await engine(); await new Promise((r) => setTimeout(r, 30)); T = Engine.everything(n.t, n.c, S.place.lat, S.place.lon); }
+    else { const n = await engine(); await new Promise((r) => setTimeout(r, 30)); T = Engine.everything(n.t, n.c, n.w, S.place.lat, S.place.lon); }
   } catch { if (!T && !known) { S.place = null; return goTo(first); } return say("Those travel times did not load. Check your connection and try again."); }
   say(""); $("uni").options[0].textContent = S.place ? S.place.name : "Another place"; $("uni").value = S.place ? "other" : S.uni; if (known) $("destBox").hidden = true;
   if (!first && !$("map-page").hidden) history.replaceState(null, "", "#" + (known ? S.uni : "map"));
@@ -554,20 +661,14 @@ function finder(id, choose, clear) {
   input.closest(".find").addEventListener("focusout", (e) => { if (!input.closest(".find").contains(e.relatedTarget)) setTimeout(() => (list.hidden = true), 150); });
 }
 finder("dest", (p) => { if (!nearestCell(p)) return say("That place is outside the area this map covers."); S.place = p; goTo(); });
-const setHome = (p) => { const c = p && nearestCell(p); if (p && !c) return say("That home is outside the area this map covers."); S.home = p; HOME = c; view(); draw(); };
-finder("home", setHome, () => S.home && setHome(null));
 $("uni").onchange = () => { const v = $("uni").value; if (v == "other") { $("destBox").hidden = false; $("dest").value = ""; return $("dest").focus(); } S.uni = v; S.place = null; goTo(); };
 
-/* Saved searches stay in this browser */
-const saved = () => store.get("fml-saved") || [];
-function showSaved() { $("saved").innerHTML = saved().map((s, i) => `<span><button class="btn" data-i="${i}">${esc(s.name)}</button><button class="btn" data-x="${i}" aria-label="Delete ${esc(s.name)}">×</button></span>`).join(""); }
-$("save").onclick = () => { const name = $("name").value.trim() || goal(), list = saved().filter((s) => s.name != name); list.push({ name, S: structuredClone(S) }); if (store.set("fml-saved", list)) { $("name").value = ""; showSaved(); controls(); } else say("This browser does not allow saving here."); };
-$("saved").onclick = (e) => { const { i, x } = e.target.dataset, list = saved(); if (x != null) { list.splice(x, 1); store.set("fml-saved", list); showSaved(); controls(); } if (i != null && list[i]) { open(list[i].S); goTo(); } };
+/* The search opens as it was left. Only this browser keeps it */
 function open(s) {
   S = { ...structuredClone(START), ...structuredClone(s) }; if (!RENTS[S.rb]) S.rb = "median";
   // Searches saved in the first version chose one way to travel
   if (S.by) { S.useBike = S.by != "transit"; S.useTransit = S.by != "bike"; S.join = "all"; delete S.by; }
-  S.need = Object.fromEntries(Object.entries(S.need).filter(([k]) => KIND[k])); if (!MODES[S.mode]) S.mode = "match"; if (!BASES[S.base]) S.base = "soft"; if (!D.universities.some((u) => u[0] == S.uni)) S.uni = "lse"; if (S.need.mypark && !D.parks.some((p) => p[0] == S.park)) { delete S.need.mypark; S.park = ""; } S.fr = Math.min(S.fr, +$("fr").max); HOME = S.home ? nearestCell(S.home) : null; $("home").value = S.home?.name || "";
+  S.need = Object.fromEntries(Object.entries(S.need).filter(([k]) => KIND[k])); if (!MODES[S.mode]) S.mode = "match"; if (!BASES[S.base]) S.base = "soft"; if (!D.universities.some((u) => u[0] == S.uni)) S.uni = "lse"; if (S.need.mypark && !D.parks.some((p) => p[0] == S.park)) { delete S.need.mypark; S.park = ""; } S.fr = Math.min(S.fr, +$("fr").max); delete S.home; if (!S.adv) simple(); lower();
 }
 
 /* What I pay. The public site uses Supabase, the Claude preview uses the artifact's own database */
@@ -618,15 +719,16 @@ const pays = (() => {
   D.cells.forEach((c, i) => (c.i = i));
   document.body.insertAdjacentHTML("beforeend", '<i id="inkProbe" style="color:var(--mut);position:absolute" aria-hidden="true"></i>');
   $("uni").innerHTML = '<option value="other">Another place</option>' + D.universities.map((u) => `<option value="${esc(u[0])}">${esc(u[1])}</option>`).join("");
-  // Every visit starts with cycling and transit both in use. The first visit after an update keeps only the person's own choices
+  // The first visit after an update keeps only the person's own choices
   const last = store.get("fml-last-5"), older = store.get("fml-last-4") || store.get("fml-last-3") || store.get("fml-last-2"), usual = older && /^{"coffee":[35],"pub":3,"library":1}$/.test(JSON.stringify(older.need));
-  const keep = older && Object.fromEntries(["uni", "place", "home", "fr", "need", "walk", "halls"].filter((k) => k in older && !(k == "need" && usual)).map((k) => [k, older[k]]));
+  const keep = older && Object.fromEntries(["uni", "place", "fr", "need", "walk", "halls"].filter((k) => k in older && !(k == "need" && usual)).map((k) => [k, older[k]]));
   // Searches from before 25 December 2026 that kept the old usual weights get the new ones
   if (last && !last.rb && JSON.stringify(last.w) == '{"transit":45,"rent":35,"bike":10,"places":10}') last.w = { ...USUAL };
-  open(last || { ...START, ...keep }); if (!both()) { S.useBike = S.useTransit = true; S.join = "either"; }
+  $("mostText").textContent = `Within 15 minutes the most is ${["climbing", "pool", "market", "library", "cinema", "supermarket", "doctor"].map((k) => `${amount(D.most[k][2][0], k)} (${D.most[k][2][1]})`).join(", ")}.`;
+  open(last || { ...START, ...keep });
   if (S.halls) hallData().then(() => { hallList(); view(); }).catch(() => {});
   const read = () => location.hash.slice(1), isUni = (t) => D.universities.some((u) => u[0] == t), named = (t) => Object.keys(TABS).find((k) => TABS[k] == t); if (isUni(read())) { S.uni = read(); S.place = null; }
-  showSaved(); await goTo(true); if (named(read())) tab(named(read()), true);
+  await goTo(true); if (named(read())) tab(named(read()), true);
   const watch = new ResizeObserver(view); watch.observe($("map"));
   const zoom = (f) => { Z.k = Math.max(1, Math.min(10, Z.k * f)); view(); }; $("zin").onclick = () => zoom(1.5); $("zout").onclick = () => zoom(1 / 1.5);
   let p = null; const m = $("map");
