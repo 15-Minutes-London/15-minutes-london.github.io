@@ -512,7 +512,7 @@ function lower() {
 }
 
 /* Advanced parameters. Off, the page uses the usual values for everything it hides and remembers the person's own */
-const HIDDEN = ["rb", "fd", "w", "k", "join"], FINE = ["park", "listed", "mypark"];
+const HIDDEN = ["rb", "fd", "w", "k"], FINE = ["park", "listed", "mypark"];
 function simple() {
   S.adv = false; const special = Object.fromEntries(FINE.filter((k) => k in S.need).map((k) => [k, S.need[k]]));
   const green = Object.keys(special).length > 0 && !("green" in S.need);
@@ -521,18 +521,34 @@ function simple() {
   // Someone who asked for one kind of park still wants a park
   if (green) S.need.green = 1;
 }
-function advanced() { const { special, park, green, ...own } = S.kept || {}; S.adv = true; Object.assign(S, own); if (green) delete S.need.green; if (special) { S.park = park; Object.assign(S.need, special); } delete S.kept; }
+function advanced() { const { special, park, green, join, ...own } = S.kept || {}; S.adv = true; Object.assign(S, own); if (green) delete S.need.green; if (special) { S.park = park; Object.assign(S.need, special); } delete S.kept; }
 $("adv").onclick = () => { S.adv ? simple() : advanced(); if (!S.adv) $("d-match").open = false; draw(); };
 
 /* Quick survey: three questions, one at a time. Nothing changes on the map until the last button */
 const ASK = { useBike: ["Bike", "fb"], useTransit: ["Bus, train or tube", "ft"], useWalk: ["On foot", "fw"] };
+// The order of the amenities in the survey
+const GROUPS = {
+  "Food and drink": ["coffee", "cafe", "pub", "restaurant", "bakery"],
+  "Culture": ["library", "books", "cinema", "stage", "museum", "records"],
+  "Green and sport": ["green", "climbing", "gym", "pool"],
+  "Daily life": ["supermarket", "market", "vintage", "bike", "pharmacy", "doctor"],
+};
+const itemName = (k) => ({ green: "Parks", cafe: "Any café" })[k] || KIND[k][0];
+const item = (k) => `<div class="item${Q.need[k] ? " on" : ""}" data-row="${k}"><svg viewBox="0 0 16 16" aria-hidden="true">${DRAW[ICON[k]]}</svg><span>${esc(itemName(k))}</span><span><button type="button" class="btn" data-k="${k}" data-d="-1" aria-label="Fewer ${itemName(k)}">−</button><b>${Q.need[k] || 0}</b><button type="button" class="btn" data-k="${k}" data-d="1" aria-label="More ${itemName(k)}">+</button></span></div>${note(k)}`;
+// In the survey every kind starts at zero, and going below one takes it out
+function count(k, d) {
+  if (Q.need[k] > 1 || (Q.need[k] && d > 0)) return step(Q.need, k, d, survey, $("survey"));
+  if (d < 0) { delete Q.need[k]; hush(); return survey(); }
+  const fits = add(Q.need, k, () => { if (Q?.at == 2) survey(); }); if (fits) Q.need[k] = 1;
+  survey(); if (!fits) shake($("survey"), k);
+}
 let Q = null;
 function survey() {
   const box = $("survey"), last = Q.at == 2;
   const body = [
-    () => `<h2 id="askH">What rent would you like to pay?</h2><p class="hint">A month, for a room in a shared home, bills included.</p><output class="big">${money(Q.fr)}</output><input type="range" class="wide" data-r="fr" min="650" max="2100" step="10" value="${Q.fr}" aria-label="Rent a month">`,
-    () => `<h2 id="askH">How long can you travel to ${esc(goal())}?</h2><p class="hint">Tick what you would use. Grey ones are not counted.</p>${Object.entries(ASK).map(([k, [name, v]]) => `<div class="way${Q[k] ? "" : " grey"}"><label><input type="checkbox" data-w="${k}"${Q[k] ? " checked" : ""}>${name}</label><output>${Q[k] ? Q[v] + " min" : "Not counted"}</output><input type="range" data-r="${v}" data-of="${k}" min="${$(v).min}" max="${$(v).max}" value="${Q[v]}" aria-label="${name}, minutes at most"></div>`).join("")}`,
-    () => `<h2 id="askH">What do you want close to home?</h2><p class="hint">Choose what you care about most, and how many within ${S.walk} minutes on foot.</p><div class="need">${Object.keys(Q.need).map((k) => needRow(k, Q.need[k]) + note(k)).join("")}</div>${NO.k && !(NO.k in Q.need) ? note(NO.k) : ""}<div class="chips">${Object.keys(KIND).filter((k) => !(k in Q.need) && !FINE.includes(k)).map((k) => `<button type="button" class="btn" data-add="${k}">${k == "green" ? "Parks" : esc(KIND[k][0])}</button>`).join("")}</div>`,
+    () => `<h2 id="askH">What rent are you looking for?</h2><p class="hint">A month, for a room in a shared home, bills included.</p><output class="big">${money(Q.fr)}</output><input type="range" class="wide" data-r="fr" min="650" max="2100" step="10" value="${Q.fr}" aria-label="Rent a month">`,
+    () => `<h2 id="askH">How long to get to ${esc(goal())}?</h2><p class="hint">Tick what you would use. Grey ones are not counted.</p>${Object.entries(ASK).map(([k, [name, v]]) => `<div class="way${Q[k] ? "" : " grey"}" data-way="${k}"><label><input type="checkbox" data-w="${k}"${Q[k] ? " checked" : ""}>${name}</label><output>${Q[k] ? Q[v] + " min" : "Not counted"}</output><input type="range" data-r="${v}" data-of="${k}" min="${$(v).min}" max="${$(v).max}" value="${Q[v]}" style="--p:${(Q[v] - $(v).min) / ($(v).max - $(v).min)}" aria-label="${name}, minutes at most"></div>`).join("")}`,
+    () => `<h2 id="askH">What do you value around your home?</h2><p class="hint">Choose what you care about most, and how many within ${S.walk} minutes on foot.</p><div class="pick">${Object.entries(GROUPS).map(([name, kinds]) => `<h3>${name}</h3><div>${kinds.map(item).join("")}</div>`).join("")}</div>`,
   ][Q.at]();
   box.innerHTML = `<div class="sheet"><button type="button" class="close" data-go="close" aria-label="Close">×</button><small>${Q.at + 1} of 3</small>${body}<div class="next">${Q.at ? '<button type="button" class="btn" data-go="back">Back</button>' : "<span></span>"}<button type="button" class="btn go" data-go="${last ? "done" : "next"}">${last ? "Show my areas" : "Next"}</button></div></div>`;
 }
@@ -545,13 +561,12 @@ $("survey").oninput = (e) => {
   if (w) { Q[w] = e.target.checked; survey(); $("survey").querySelector(`[data-w="${w}"]`).focus(); return; }
   if (!r) return; Q[r] = +e.target.value;
   // Moving a grey slider also ticks it
-  if (row) { Q[of] = true; row.classList.remove("grey"); row.querySelector("[data-w]").checked = true; row.querySelector("output").textContent = Q[r] + " min"; } else $("survey").querySelector(".big").textContent = money(Q[r]);
+  if (row) { Q[of] = true; e.target.style.setProperty("--p", (Q[r] - e.target.min) / (e.target.max - e.target.min)); row.classList.remove("grey"); row.querySelector("[data-w]").checked = true; row.querySelector("output").textContent = Q[r] + " min"; } else $("survey").querySelector(".big").textContent = money(Q[r]);
 };
 $("survey").onclick = (e) => {
   if (e.target == $("survey")) return $("survey").close();
-  const { go, k, d, add: more } = e.target.dataset, again = () => { if (Q?.at == 2) survey(); };
-  if (more) { add(Q.need, more, again); survey(); return $("survey").querySelector(`[data-k="${more}"][data-d="1"]`)?.focus(); }
-  if (k) { if (d == "0") { delete Q.need[k]; hush(); survey(); } else step(Q.need, k, +d, survey, $("survey")); return $("survey").querySelector(`[data-k="${k}"][data-d="${d}"]`)?.focus(); }
+  const { go, k, d } = e.target.dataset;
+  if (k) { count(k, +d); return $("survey").querySelector(`[data-k="${k}"][data-d="${d}"]`).focus({ preventScroll: true }); }
   if (go == "close") return $("survey").close();
   if (go == "next" || go == "back") { Q.at += go == "next" ? 1 : -1; hush(); survey(); return $("survey").querySelector(".go").focus(); }
   if (go != "done") return;
@@ -737,6 +752,8 @@ const pays = (() => {
   addEventListener("pointerup", () => (p = null)); addEventListener("hashchange", () => { const t = read(); if (named(t)) tab(named(t), true); else if (isUni(t)) { tab("map", true); if (t != S.uni || S.place) { S.uni = t; S.place = null; goTo(); } } });
   addEventListener("claude:export", (e) => e.detail.setRows("#rows", rows.map(({ now, s, ...r }) => r)));
   pays.start(); setPeek();
+  // The logo stays for two seconds, or until the map is ready
+  setTimeout(() => $("load").classList.add("done"), Math.max(0, 2000 - performance.now()));
   // The rest arrives quietly, so a custom address and the drawn route are ready when wanted
   placeData().then(() => pick && detail()).catch(() => {}); engine().then(() => pick && detail()).catch(() => {});
 })();
