@@ -16,7 +16,7 @@ const cycle = Engine.loadCycle(read("site/data/cycle.json"));
 const cells = grid.map((g, i) => ({
   id: g.id, x: g.cx, y: g.cy, lat: g.lat, lon: g.lon, area: g.area, p: g.outline, few: g.few,
   district: rents.district[i], borough: rents.borough[i],
-  rent: rents.rent[i], box: [rents.p10[i], rents.low[i], rents.high[i], rents.p90[i]],
+  rent: rents.rent[i], avg: rents.average[i], box: [rents.p10[i], rents.low[i], rents.high[i], rents.p90[i]],
   n: amenities.counts[i], parks: amenities.parks[i],
 }));
 fs.writeFileSync("site/data/cells.json", JSON.stringify({

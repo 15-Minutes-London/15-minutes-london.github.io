@@ -272,7 +272,7 @@ growth = {b: round(s[last_month] / s[months[months.index(last_month) - 12]] - 1,
 json.dump({
     **{
         name: [None if math.isnan(v) else int(round(v)) for v in values]
-        for name, values in (("rent", median), ("p10", tenth), ("low", quarter), ("high", three_quarters), ("p90", ninetieth))
+        for name, values in (("rent", median), ("average", estimate), ("p10", tenth), ("low", quarter), ("high", three_quarters), ("p90", ninetieth))
     },
     "sales": local_sales.tolist(), "district": grid_district, "borough": grid_borough,
     "names": borough_name, "history_years": [m.isoformat() for m in years], "history": history, "growth": growth,

@@ -40,7 +40,7 @@ const DRAW = {
   bike: '<circle cx="4" cy="10.500" r="2.700"/><circle cx="12" cy="10.500" r="2.700"/><path d="M4 10.500 6.300 5.500h4l1.700 5M6.300 5.500 8 10.500H4M5.300 4h1.900M9.700 3.500h1.600"/>',
 };
 const ICON = { coffee: "cup", cafe: "cup", pub: "beer", library: "book", books: "book", restaurant: "fork", bakery: "baguette", cinema: "film", stage: "note", museum: "museum", records: "record", green: "tree", park: "tree", listed: "tree", mypark: "tree", climbing: "triangle", gym: "weight", pool: "waves", supermarket: "cart", market: "stall", vintage: "shirt", bike: "bike", pharmacy: "cross", doctor: "cross" };
-const START = { uni: "lse", place: null, home: null, fr: 1150, useBike: true, fb: 20, style: "quiet", fe: false, useTransit: true, ft: 35, time: "peak", fd: true, join: "either", walk: 15, need: { coffee: 5, pub: 3, library: 1 }, fm: false, mode: "match", base: "soft", show: "transit", halls: false, park: "", only: { transit: false, bike: false }, w: { transit: 45, rent: 35, bike: 10, places: 10 }, k: {}, scene: "" };
+const START = { uni: "lse", place: null, home: null, fr: 1150, useBike: true, fb: 20, style: "quiet", fe: false, useTransit: true, ft: 35, time: "peak", fd: true, join: "either", walk: 15, need: { coffee: 5, pub: 3, library: 1 }, fm: false, mode: "match", base: "soft", show: "transit", halls: false, park: "", only: { transit: false, bike: false }, w: { transit: 10, rent: 45, bike: 35, places: 10 }, k: {}, scene: "", rb: "median" };
 let S = structuredClone(START), D, B, T, HOME = null, pick = null, places = null, net = null, Z = { x: 0, y: 0, k: 1.7 }, moved = false, showAll = false, rows = [], PAID = {}, halls = null, hall = null, ROOM = null, ASKED = null, allHalls = false, TAGS = [];
 
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -68,7 +68,9 @@ const both = () => S.useBike && S.useTransit;
 // 1 when comfortably inside a limit, 0.6 right at the limit, 0 a little beyond it
 const fits = (v, easy, limit, end) => (v <= easy ? 1 : v <= limit ? 1 - (0.4 * (v - easy)) / (limit - easy) : 0.6 * clamp((end - v) / (end - limit)));
 // Overall match, out of 100. The person sets the weights under Match settings
-const USUAL = { transit: 45, rent: 35, bike: 10, places: 10 };
+const USUAL = { transit: 10, rent: 45, bike: 35, places: 10 };
+// Which rent stands for an area: button, name in the card, meaning, value
+const RENTS = { median: ["Median", "median", "Half of rooms cost less.", (c) => c.mid], average: ["Average", "average", "A few dear rooms pull it up.", (c) => c.avg], low: ["25%", "25% rent", "Optimist: only a quarter of rooms cost less.", (c) => c.box[1]], high: ["75%", "75% rent", "Pessimist: three quarters of rooms cost less.", (c) => c.box[2]] };
 const PRESET = { usual: ["Usual", USUAL], commute: ["Commute first", { transit: 65, rent: 20, bike: 10, places: 5 }], rent: ["Rent first", { transit: 25, rent: 60, bike: 5, places: 10 }], cyclist: ["Cyclist", { transit: 10, rent: 30, bike: 50, places: 10 }], places: ["Neighbourhood first", { transit: 25, rent: 25, bike: 5, places: 45 }] };
 // With one way to travel switched off, the other one takes its weight
 const weights = () => ({ rent: S.w.rent, places: wants().length ? S.w.places : 0, transit: S.useTransit ? S.w.transit + (S.useBike ? 0 : S.w.bike) : 0, bike: S.useBike ? S.w.bike + (S.useTransit ? 0 : S.w.transit) : 0 });
@@ -80,6 +82,7 @@ function match(c, w) {
 function measure() {
   const w = wants(), share = weights(), cares = w.reduce((t, k) => t + care(k), 0);
   for (const c of D.cells) {
+    c.mid ??= c.rent ?? 0; c.rent = c.mid ? RENTS[S.rb][3](c) : null;
     c.b = electric(T[S.style][c.i] ?? 999); c.usual = T[S.time == "peak" ? "peak" : "off"][c.i] ?? 999; c.alone = T[S.time == "peak" ? "alone" : "aloneOff"][c.i]; c.t = c.usual + c.alone[0]; c.l = T.lines[c.i];
     c.back = c.l.filter((l) => !l[1]).length > 1 || c.l.some((l) => l[1]);
     c.met = w.filter((k) => have(c, k) >= S.need[k]).length;
@@ -301,10 +304,10 @@ function detail() {
   const near = (k) => { if (!places) return ""; const id = D.kinds.indexOf(k); return places.places.filter((p) => p[0] == id && p[1]).map((p) => [Math.hypot((p[2] - c.lat) * KY, (p[3] - c.lon) * KX) * 1.27, p[1]]).filter((p) => p[0] < S.walk * 75).sort((a, b) => a[0] - b[0]).slice(0, 5).map((p) => `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p[1] + ", " + c.area + ", London " + plain(c.district))}" target="_blank" rel="noopener">${esc(p[1])}</a>`).join(", "); };
   const h = D.history[c.borough] || D.history.E09000033, g = D.growth[c.borough] ?? 0.02, paid = PAID[c.district]?.room || PAID[plain(c.district)]?.room, fold = (id, t, body) => `<details data-d="${id}"${opened == id ? " open" : ""}><summary>${t}</summary>${body}</details>`;
   box.innerHTML = `<button class="close" id="shut" aria-label="Close">×</button><h2>${esc(c.area)}</h2><p class="hint">${esc(c.district)}, to ${esc(goal())}</p>${c.few ? '<p class="hint">Mostly park, offices or campus, so few rooms are found here.</p>' : ""}
-<div class="trio"><div><b>${c.rent ? money(c.rent) : "?"}</b>a room</div><button data-show="bike" aria-pressed="${S.show == "bike"}"><b>${Math.round(c.b)} min</b>by bike</button><button data-show="transit" aria-pressed="${S.show == "transit"}"><b>${c.t > 900 ? "90+" : c.t} min</b>transit</button></div><div class="trip" id="trip"></div>${c.alone[1] ? `<div class="alone"><b>This trip depends on one bus, the ${esc(c.alone[1])}</b>, about every ${c.alone[2]} min. It takes ${c.usual} min on a normal day, and we add ${c.alone[0]} because one missing bus costs you a whole gap.<span id="without"></span></div>` : ""}
+<div class="trio"><div><b>${c.rent ? money(c.rent) : "?"}</b>${RENTS[S.rb][1]}</div><button data-show="bike" aria-pressed="${S.show == "bike"}"><b>${Math.round(c.b)} min</b>by bike</button><button data-show="transit" aria-pressed="${S.show == "transit"}"><b>${c.t > 900 ? "90+" : c.t} min</b>transit</button></div><div class="trip" id="trip"></div>${c.alone[1] ? `<div class="alone"><b>This trip depends on one bus, the ${esc(c.alone[1])}</b>, about every ${c.alone[2]} min. It takes ${c.usual} min on a normal day, and we add ${c.alone[0]} because one missing bus costs you a whole gap.<span id="without"></span></div>` : ""}
 ${fold("go", "Getting there", `<table><tr><td>Bike, quiet route<small>${T.km[c.i]} km</small></td><td>${e(T.quiet[c.i])} min</td></tr><tr><td>Bike, main roads<small>${T.kmd[c.i]} km</small></td><td>${e(T.direct[c.i])} min</td></tr><tr><td>Transit at peak, normal day<small>${esc(steps.map((s) => `${stepName(s)} from ${s[2]} to ${s[3]}`).join(", then ")) || "Walk"}</small></td><td>${T.peak[c.i] ?? "90+"} min</td></tr><tr><td>Transit off peak, normal day</td><td>${T.off[c.i] ?? "90+"} min</td></tr><tr><td>Direct lines<small>${esc(c.l.slice(0, 8).map((l) => `${lineName(l)}, ${l[2]} min walk, ${Math.round(l[3])} an hour`).join("; ")) || "None close by"}</small></td><td>${c.l.length}</td></tr></table>`)}
 ${fold("near", `Within ${S.walk} minutes on foot`, `<table>${wants().map((k) => `<tr><td>${esc(label(k))}<small>${PARKS[k] ? esc(inReach(c, k).slice(0, 5).map((q) => `${D.parks[q[0]][0]}, ${q[1]} min${D.parks[q[0]][4] ? " (Grade " + D.parks[q[0]][4] + ")" : ""}`).join("; ")) : near(k)}</small></td><td class="${have(c, k) < S.need[k] ? "miss" : ""}">${have(c, k)}</td></tr>`).join("") || "<tr><td>Add what you care about in My 15 minute city.</td><td></td></tr>"}</table><p class="hint" style="padding-bottom:8px">The nearest five. Tap a name for its stars and reviews on Google Maps.</p>${sceneFacts(c)}`)}
-${fold("rent", "Rent here", c.rent ? `<p>We estimate that half of rooms cost less than <b>${money(c.rent)}</b>, bills included. The middle half goes from ${money(c.box[1])} to ${money(c.box[2])}.</p>${whiskers(c)}<p>About ${money(c.rent * (1 + g / 2) ** 0.75)} by August 2027.</p>${spark(c, h)}<p>${paid ? `People in ${esc(plain(c.district))} told us they pay ${money(paid.median)}, from ${paid.n} answers.` : `Nobody has shared enough for ${esc(plain(c.district))} yet.`} <button class="link" id="toPay">Add what you pay</button></p>` : "<p>Not enough data here.</p>")}
+${fold("rent", "Rent here", c.rent ? `<p>We estimate that half of rooms cost less than <b>${money(c.mid)}</b>, bills included. The middle half goes from ${money(c.box[1])} to ${money(c.box[2])}, and the average is ${money(c.avg)}.</p>${whiskers(c)}<p>The median could be about ${money(c.mid * (1 + g / 2) ** 0.75)} by August 2027.</p>${spark(c, h)}<p>${paid ? `People in ${esc(plain(c.district))} told us they pay ${money(paid.median)}, from ${paid.n} answers.` : `Nobody has shared enough for ${esc(plain(c.district))} yet.`} <button class="link" id="toPay">Add what you pay</button></p>` : "<p>Not enough data here.</p>")}
 <div class="links"><a href="${esc(spareroom(c.district))}" target="_blank" rel="noopener">Rooms up to ${money(S.fr)} on SpareRoom</a><a href="${esc(google(c, "bicycling"))}" target="_blank" rel="noopener">This ride in Google Maps</a><a href="${esc(google(c, "transit"))}" target="_blank" rel="noopener">Transit in Google Maps</a></div>`;
   $("shut").onclick = () => { pick = null; paint(); detail(); view(); };
   box.querySelectorAll("details").forEach((d) => (d.ontoggle = () => { if (d.open) { opened = d.dataset.d; box.querySelectorAll("details").forEach((o) => o != d && (o.open = false)); } else if (opened == d.dataset.d) opened = ""; }));
@@ -326,12 +329,12 @@ function sceneFacts(c) {
 }
 // Box and whisker of room rents: box from 25% to 75%, line at the median, whiskers from 10% to 90%
 function whiskers(c) {
-  const [a, b, d, e] = c.box, lo = Math.min(a, S.fr) - 40, hi = Math.max(e, S.fr) + 40, X = (v) => 8 + ((v - lo) / (hi - lo)) * 276, far = Math.abs(X(S.fr) - X(c.rent)) > 2;
+  const [a, b, d, e] = c.box, lo = Math.min(a, S.fr) - 40, hi = Math.max(e, S.fr) + 40, X = (v) => 8 + ((v - lo) / (hi - lo)) * 276, far = Math.abs(X(S.fr) - X(c.mid)) > 2;
   const label = (v, y, t, at = "middle") => `<text x="${Math.max(20, Math.min(272, X(v)))}" y="${y}" text-anchor="${at}">${t}</text>`;
-  return `<svg class="box" viewBox="0 0 292 92" role="img" aria-label="Room rents: 10% below ${money(a)}, 25% below ${money(b)}, half below ${money(c.rent)}, 75% below ${money(d)}, 90% below ${money(e)}. Your limit is ${money(S.fr)}"><path d="M${X(a)} 44H${X(b)}M${X(d)} 44H${X(e)}M${X(a)} 36v16M${X(e)} 36v16" fill="none" stroke="var(--main)" stroke-width="2.500" stroke-linecap="round"/><rect x="${X(b)}" y="30" width="${X(d) - X(b)}" height="28" rx="6" fill="var(--t3)" stroke="var(--main)" stroke-width="2.500"/><path d="M${X(c.rent)} 30v28" stroke="var(--main)" stroke-width="5"/>${far ? `<path d="M${X(S.fr)} 20v44" stroke="var(--red)" stroke-width="2.500" stroke-dasharray="4 4"/>` : ""}${label(S.fr, 13, "Your limit " + money(S.fr), X(S.fr) < 60 ? "start" : X(S.fr) > 230 ? "end" : "middle").replace("<text", '<text style="fill:var(--redt)"')}${label(b, 76, money(b), "end")}${label(d, 76, money(d), "start")}${label(b, 90, "25%", "end")}${label(d, 90, "75%", "start")}</svg>`;
+  return `<svg class="box" viewBox="0 0 292 92" role="img" aria-label="Room rents: 10% below ${money(a)}, 25% below ${money(b)}, half below ${money(c.mid)}, 75% below ${money(d)}, 90% below ${money(e)}. Your limit is ${money(S.fr)}"><path d="M${X(a)} 44H${X(b)}M${X(d)} 44H${X(e)}M${X(a)} 36v16M${X(e)} 36v16" fill="none" stroke="var(--main)" stroke-width="2.500" stroke-linecap="round"/><rect x="${X(b)}" y="30" width="${X(d) - X(b)}" height="28" rx="6" fill="var(--t3)" stroke="var(--main)" stroke-width="2.500"/><path d="M${X(c.mid)} 30v28" stroke="var(--main)" stroke-width="5"/>${far ? `<path d="M${X(S.fr)} 20v44" stroke="var(--red)" stroke-width="2.500" stroke-dasharray="4 4"/>` : ""}${label(S.fr, 13, "Your limit " + money(S.fr), X(S.fr) < 60 ? "start" : X(S.fr) > 230 ? "end" : "middle").replace("<text", '<text style="fill:var(--redt)"')}${label(b, 76, money(b), "end")}${label(d, 76, money(d), "start")}${label(b, 90, "25%", "end")}${label(d, 90, "75%", "start")}</svg>`;
 }
 function spark(c, h) {
-  const v = h.map((r) => r * c.rent), lo = Math.min(...v) * 0.96, hi = Math.max(...v) * 1.02, X = (i) => 5 + (i / (v.length - 1)) * 278, Y = (a) => 58 - ((a - lo) / (hi - lo)) * 44;
+  const v = h.map((r) => r * c.mid), lo = Math.min(...v) * 0.96, hi = Math.max(...v) * 1.02, X = (i) => 5 + (i / (v.length - 1)) * 278, Y = (a) => 58 - ((a - lo) / (hi - lo)) * 44;
   return `<svg viewBox="0 0 292 86" role="img" aria-label="Estimated rent since 2015"><path d="M${v.map((a, i) => X(i).toFixed(1) + " " + Y(a).toFixed(1)).join("L")}" fill="none" stroke="var(--t2)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${X(v.length - 1)}" cy="${Y(v.at(-1))}" r="5" fill="var(--red)"/><text x="4" y="79">2015: ${money(v[0])}</text><text x="286" y="79" text-anchor="end">Today</text></svg>`;
 }
 // The best trip on a day when the only bus does not come
@@ -397,10 +400,11 @@ const seg = (id, options, key) => { $(id).innerHTML = options.map(([v, l]) => `<
 function limits() {
   const rent = Math.max(...D.cells.map((c) => c.rent || 0)), trip = Math.max(...D.cells.map((c) => (c.t < 900 ? c.t : 0))), ride = Math.ceil(Math.max(...D.cells.map((c) => (c.b < 900 ? c.b : 0))));
   for (const [id, mark] of [["fr", rent], ["ft", trip], ["fb", ride]]) { const e = $(id), part = (v) => (v - e.min) / (e.max - e.min); e.style.setProperty("--p", part(S[id])); e.style.setProperty("--m", mark < +e.max ? part(mark) : 2); }
-  $("pr").hidden = S.fr <= rent; $("pr").innerHTML = `<b>No area has a typical rent above ${money(rent)}</b>, so going higher adds no new areas. Individual listings can still cost more.`;
+  $("pr").hidden = S.fr <= rent; $("pr").innerHTML = `<b>No area has a ${{ median: "median rent", average: "average rent", low: "lower 25% rent", high: "higher 75% rent" }[S.rb]} above ${money(rent)}</b>, so going higher adds no new areas. Individual listings can still cost more.`;
   $("pt").hidden = S.ft <= trip; $("pt").innerHTML = `<b>No trip to ${esc(goal())} takes longer than ${trip} min</b> on this map, so going higher adds no new areas. On a bad day a single trip can still take longer.`;
 }
 function controls() {
+  seg("rb", Object.entries(RENTS).map(([k, r]) => [k, r[0]]), "rb"); $("rbh").textContent = RENTS[S.rb][2];
   seg("style", [["quiet", "Quiet route"], ["direct", "Main roads"]], "style"); seg("time", [["peak", "Peak"], ["off", "Off peak"]], "time"); seg("join", [["either", "Bike or transit"], ["all", "Both must fit"]], "join"); seg("walk", D.steps.map((s) => [s, s + " min"]), "walk");
   // The switch always stays. With only one way to travel in use nothing is marked, and choosing brings both back
   if (!both()) for (const b of $("join").children) b.setAttribute("aria-pressed", "false");
@@ -436,6 +440,14 @@ const drawTrip = (k) => { S.show = k; store.set("fml-last-5", S); if (pick) deta
 for (const [id, k] of [["d-bike", "bike"], ["d-transit", "transit"]]) $(id).ontoggle = () => $(id).open && drawTrip(k);
 for (const i of ["fb", "ft", "fr"]) $(i).oninput = () => { S[i] = +$(i).value; draw(); };
 for (const i of ["fd", "fe", "fm", "useBike", "useTransit"]) $(i).onchange = () => { S[i] = $(i).checked; if (i == "useBike" || i == "fe") S.show = "bike"; if (i == "useTransit" || i == "fd") S.show = "transit"; draw(); };
+// The explanation of the four rents opens by passing over it, with the keyboard or with a tap
+const rentTip = (show) => { $("rentTip").hidden = !show; $("rentInfo").setAttribute("aria-expanded", show); };
+$("rentInfo").onpointerenter = (e) => { if (e.pointerType == "mouse") rentTip(true); };
+$("rentInfo").onpointerleave = (e) => { if (e.pointerType == "mouse") rentTip(false); };
+$("rentInfo").onfocus = () => { if ($("rentInfo").matches(":focus-visible")) rentTip(true); };
+$("rentInfo").onblur = () => rentTip(false);
+$("rentInfo").onclick = (e) => { if (e.pointerType != "mouse") rentTip($("rentTip").hidden); };
+addEventListener("keydown", (e) => { if (e.key == "Escape") rentTip(false); });
 $("reset").onclick = () => { const { uni, place } = S; open({ ...START, uni, place }); pick = null; goTo(); };
 $("bases").innerHTML = Object.entries(BASES).map(([k, b]) => `<button data-b="${k}"><svg viewBox="0 0 60 38" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${b[1]}</svg>${b[0]}</button>`).join("");
 $("bases").onclick = (e) => { const b = e.target.closest("button")?.dataset.b; if (b) { S.base = b; setBase(); store.set("fml-last-5", S); } };
@@ -461,7 +473,7 @@ function roomCard() {
   const box = $("room"); if (!box) return;
   if (!ROOM) { box.innerHTML = ASKED?.lat ? "<h2>Outside this map</h2><p>This room is outside the area the map covers.</p>" : `<h2>${ASKED ? "No place found" : "Choose a room on SpareRoom"}</h2><p>${ASKED ? "This page does not say where the room is." : "Open a room, or click a pin on their map. Its commute, rent and surroundings appear here. If nothing happens, reload that page once."}</p>`; return; }
   const { info, cells } = ROOM, c = cells[0], span = (f) => { const v = cells.map(f).filter((x) => x < 900).map(Math.round), a = Math.min(...v), b = Math.max(...v); return !v.length ? "90+" : a == b ? a : `${a} to ${b}`; };
-  const cost = info.rents?.length ? Math.min(...info.rents) : null, top = cost && Math.max(...info.rents), typical = mean(cells.map((q) => q.rent)), at = [0, 1, 2, 3].map((i) => mean(cells.map((q) => q.box[i])));
+  const cost = info.rents?.length ? Math.min(...info.rents) : null, top = cost && Math.max(...info.rents), typical = mean(cells.map((q) => q.mid)), at = [0, 1, 2, 3].map((i) => mean(cells.map((q) => q.box[i])));
   const place = cost < at[0] ? "cheaper than 9 in 10 rooms here" : cost < at[1] ? "in the cheapest quarter here" : cost <= at[2] ? "in the usual range here" : cost <= at[3] ? "in the dearest quarter here" : "dearer than 9 in 10 rooms here", gap = Math.round(cost - typical);
   const goodT = cells.some((q) => q.t <= S.ft && (!S.fd || q.back)), goodB = cells.some((q) => q.b <= S.fb), trip = !both() ? (S.useBike ? goodB : goodT) : S.join == "all" ? goodB && goodT : goodB || goodT, missing = wants().filter((k) => have(c, k) < S.need[k]);
   const line = (ok, t) => `<li class="${ok ? "yes" : "no"}">${t}</li>`, score = Math.round(mean(cells.map((q) => match({ ...q, rent: cost || q.rent }, weights()))));
@@ -552,7 +564,7 @@ function showSaved() { $("saved").innerHTML = saved().map((s, i) => `<span><butt
 $("save").onclick = () => { const name = $("name").value.trim() || goal(), list = saved().filter((s) => s.name != name); list.push({ name, S: structuredClone(S) }); if (store.set("fml-saved", list)) { $("name").value = ""; showSaved(); controls(); } else say("This browser does not allow saving here."); };
 $("saved").onclick = (e) => { const { i, x } = e.target.dataset, list = saved(); if (x != null) { list.splice(x, 1); store.set("fml-saved", list); showSaved(); controls(); } if (i != null && list[i]) { open(list[i].S); goTo(); } };
 function open(s) {
-  S = { ...structuredClone(START), ...structuredClone(s) };
+  S = { ...structuredClone(START), ...structuredClone(s) }; if (!RENTS[S.rb]) S.rb = "median";
   // Searches saved in the first version chose one way to travel
   if (S.by) { S.useBike = S.by != "transit"; S.useTransit = S.by != "bike"; S.join = "all"; delete S.by; }
   S.need = Object.fromEntries(Object.entries(S.need).filter(([k]) => KIND[k])); if (!MODES[S.mode]) S.mode = "match"; if (!BASES[S.base]) S.base = "soft"; if (!D.universities.some((u) => u[0] == S.uni)) S.uni = "lse"; if (S.need.mypark && !D.parks.some((p) => p[0] == S.park)) { delete S.need.mypark; S.park = ""; } S.fr = Math.min(S.fr, +$("fr").max); HOME = S.home ? nearestCell(S.home) : null; $("home").value = S.home?.name || "";
@@ -574,7 +586,7 @@ const pays = (() => {
   }
   function render(list, total) {
     const rooms = list.filter((r) => r.group == "room").sort((a, b) => b.n - a.n), all = [...rooms, ...list.filter((r) => r.group == "studio")], top = Math.max(1500, ...all.map((r) => +r.high)), at = (v) => clamp((v - 300) / (top - 300)) * 100;
-    const guess = (d) => { const c = D.cells.filter((c) => (c.district == d || plain(c.district) == d) && c.rent); return c.length ? mean(c.map((c) => c.rent)) : null; };
+    const guess = (d) => { const c = D.cells.filter((c) => (c.district == d || plain(c.district) == d) && c.mid); return c.length ? mean(c.map((c) => c.mid)) : null; };
     $("payN").textContent = all.length ? `The green band is the middle half of answers, the dark line is the median${rooms.length ? ", and the red dot is our estimate for a room" : ""}.` : total ? `${total} ${total == 1 ? "answer" : "answers"} so far. A district appears here once three people have shared.` : "No district has three answers yet. Yours could be the first.";
     $("payRows").innerHTML = all.map((r) => { const e = r.group == "room" ? guess(r.district) : null; return `<div class="bar"><b>${esc(r.district)}</b><div class="track"><i style="left:${at(r.low)}%;width:${Math.max(2, at(r.high) - at(r.low))}%"></i><u style="left:${at(r.median)}%"></u>${e ? `<s style="left:${at(e)}%"></s>` : ""}</div><b>${money(r.median)}</b><small>${r.group == "studio" ? "Studios, " : ""}${+r.n} answers${e ? `, our estimate is ${money(e)}` : ""}</small></div>`; }).join("");
   }
@@ -609,6 +621,8 @@ const pays = (() => {
   // Every visit starts with cycling and transit both in use. The first visit after an update keeps only the person's own choices
   const last = store.get("fml-last-5"), older = store.get("fml-last-4") || store.get("fml-last-3") || store.get("fml-last-2"), usual = older && /^{"coffee":[35],"pub":3,"library":1}$/.test(JSON.stringify(older.need));
   const keep = older && Object.fromEntries(["uni", "place", "home", "fr", "need", "walk", "halls"].filter((k) => k in older && !(k == "need" && usual)).map((k) => [k, older[k]]));
+  // Searches from before 25 December 2026 that kept the old usual weights get the new ones
+  if (last && !last.rb && JSON.stringify(last.w) == '{"transit":45,"rent":35,"bike":10,"places":10}') last.w = { ...USUAL };
   open(last || { ...START, ...keep }); if (!both()) { S.useBike = S.useTransit = true; S.join = "either"; }
   if (S.halls) hallData().then(() => { hallList(); view(); }).catch(() => {});
   const read = () => location.hash.slice(1), isUni = (t) => D.universities.some((u) => u[0] == t), named = (t) => Object.keys(TABS).find((k) => TABS[k] == t); if (isUni(read())) { S.uni = read(); S.place = null; }
