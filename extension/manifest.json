@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "15 minute London, room panel",
-  "version": "0.5.1",
+  "version": "0.6.1",
   "description": "See the commute, the typical rent and what is nearby for the room you are looking at. Independent, not affiliated with SpareRoom.",
   "minimum_chrome_version": "116",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },

@@ -12,6 +12,11 @@
   --red: light-dark(#bc4749, #ec8486);
   --redt: light-dark(#a33a3c, #f09a9b);    /* the same accent for links, a little darker so it reads well */
 
+  --best: light-dark(#f5c800, #ffd83a);    /* the best hexagon and its row in the list */
+
+  --tag: #e63b2e;                          /* name tag of the university or address on the map */
+  --tagink: #fffaee;                       /* its text and outline */
+
   /* 3. Page */
   --bg: light-dark(#f8f0dc, #18221a);      /* page background */
   --panel: light-dark(#fffaee, #223026);   /* cards */

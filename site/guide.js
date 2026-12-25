@@ -1,0 +1,86 @@
+// Purpose: small helpers around the map: hints on buttons, the legend that shrinks to a bubble, and the tutorial of the first visit
+{
+const $ = (id) => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, panel = document.documentElement.classList.contains("panel");
+const kept = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+/* Hints: any element with data-tip shows its text when the mouse, the keyboard or a finger is on it */
+const tip = document.createElement("div"); tip.id = "hint"; tip.setAttribute("role", "tooltip"); document.body.append(tip);
+let tipTimer;
+function showTip(e, stay) {
+  const b = e?.closest?.("[data-tip]"); clearTimeout(tipTimer); if (!b) return tip.classList.remove("on");
+  tip.textContent = b.dataset.tip; const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, x = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2)), below = r.bottom + h + 14 < innerHeight;
+  tip.style.left = x + "px"; tip.style.top = (below ? r.bottom + 10 : r.top - h - 10) + "px"; tip.style.setProperty("--x", r.left + r.width / 2 - x + "px"); tip.dataset.side = below ? "below" : "above"; tip.classList.add("on");
+  if (stay) tipTimer = setTimeout(() => showTip(null), stay);
+}
+addEventListener("pointerover", (e) => e.pointerType == "mouse" && showTip(e.target));
+addEventListener("pointerup", (e) => { if (e.pointerType == "mouse" || !e.target.closest) return; const b = e.target.closest("[data-tip]"), group = b?.parentElement, at = b && [...group.children].indexOf(b); setTimeout(() => showTip(group?.children[at], 5000), 60); });
+addEventListener("focusin", (e) => e.target.matches(":focus-visible") && showTip(e.target)); addEventListener("focusout", () => showTip(null));
+addEventListener("scroll", () => showTip(null), true); addEventListener("keydown", (e) => e.key == "Escape" && showTip(null));
+
+/* Legend: ten seconds after the page opens it shrinks to a bubble. Once someone opens it again it stays open */
+const key = document.querySelector(".key"); let keyTimer;
+function legend(small) {
+  clearTimeout(keyTimer); if (small == key.classList.contains("small")) return;
+  const size = () => { const r = key.getBoundingClientRect(); return { width: r.width + "px", height: r.height + "px", borderRadius: getComputedStyle(key).borderRadius }; }, from = size();
+  key.classList.toggle("small", small); if (!calm) key.animate([from, size()], { duration: 420, easing: "cubic-bezier(.3,.9,.3,1)" });
+}
+function shrinkSoon(wait = 10000) {
+  if (panel || kept.get("fml-key") == "open") return; clearTimeout(keyTimer);
+  // Nobody loses it while using it
+  keyTimer = setTimeout(() => (key.matches(":hover") || key.contains(document.activeElement) ? shrinkSoon(3000) : legend(true)), wait);
+}
+$("keySmall").onclick = () => { legend(true); $("keyOpen").focus({ preventScroll: true }); };
+$("keyOpen").onclick = () => { legend(false); kept.set("fml-key", "open"); $("keySmall").focus({ preventScroll: true }); };
+
+/* Tutorial of the first visit. Each step: what to light up, and what to say */
+const STEPS = [
+  [[], "Welcome to 15 minute London", "A platform to help you find your next ideal living space!"],
+  [[".where"], "Where do you go?", "First, select where you would like to go, your main commuting place (e.g. uni, work)."],
+  [[".card.rent"], "Your rent", "Select the rent that you would like to pay."],
+  [["#d-bike", "#d-transit", "#d-walk"], "Your commute", "Here you can select how long you would like your commute to be, by bike, by public transport or on foot."],
+  [["#d-city"], "Your 15 minute city", "This is where you select the ideal attributes of your living place. Prioritise the things you want within a 15 minute walk of your home."],
+];
+let step = -1, tour = null;
+const targets = () => STEPS[step][0].map((q) => document.querySelector(q));
+function place() {
+  if (!tour) return; const hole = tour.querySelector(".hole"), box = tour.querySelector(".say"), arrow = tour.querySelector(".arrow"), list = targets(), w = box.offsetWidth, h = box.offsetHeight, put = (e, x, y) => { e.style.left = x + "px"; e.style.top = y + "px"; };
+  arrow.hidden = !list.length;
+  if (!list.length) { hole.style.width = hole.style.height = "0px"; put(hole, innerWidth / 2, innerHeight / 2); return put(box, (innerWidth - w) / 2, (innerHeight - h) / 2); }
+  const r = list.map((e) => e.getBoundingClientRect()), a = Math.min(...r.map((q) => q.left)) - 8, b = Math.min(...r.map((q) => q.top)) - 8, c = Math.max(...r.map((q) => q.right)) + 8, d = Math.max(...r.map((q) => q.bottom)) + 8, x = (a + c) / 2, y = (b + d) / 2;
+  put(hole, a, b); hole.style.width = c - a + "px"; hole.style.height = d - b + "px";
+  const fit = (v, size, all) => Math.max(12, Math.min(all - size - 12, v)), side = c + 76 + w < innerWidth ? "right" : d + 76 + h < innerHeight ? "below" : "above"; arrow.dataset.side = side;
+  if (side == "right") { put(arrow, c + 12, y - 24); put(box, c + 72, fit(y - h / 2, h, innerHeight)); }
+  if (side == "below") { put(arrow, x - 24, d + 10); put(box, fit(x - w / 2, w, innerWidth), d + 68); }
+  if (side == "above") { put(arrow, x - 24, b - 58); put(box, fit(x - w / 2, w, innerWidth), Math.max(12, b - 68 - h)); }
+}
+function go(n) {
+  if (n < 0) return; if (n >= STEPS.length) return finish(); step = n;
+  const [, title, text] = STEPS[n], last = n == STEPS.length - 1, box = tour.querySelector(".say"), list = targets();
+  if (list.length) { const top = Math.min(...list.map((e) => e.getBoundingClientRect().top)), end = Math.max(...list.map((e) => e.getBoundingClientRect().bottom)); if (top < 70 || end > innerHeight - (innerWidth < 900 ? 260 : 20)) scrollBy({ top: top - (innerWidth < 900 ? 24 : Math.max(24, (innerHeight - end + top) / 2)), behavior: "instant" }); }
+  box.innerHTML = `<h2 id="tourH">${title}</h2><p id="tourP">${text}</p><div><button type="button" class="skip">${last ? "" : "Skip tutorial"}</button><span>${n + 1}/${STEPS.length}</span><button type="button" class="btn go">${last ? "Start" : "Next"}</button></div>`;
+  box.querySelector(".skip").hidden = last; place(); box.querySelector(".go").focus({ preventScroll: true });
+}
+function onKey(e) {
+  if (["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const skip = tour.querySelector(".skip"), next = tour.querySelector(".go"); e.preventDefault(); e.stopPropagation();
+  if (e.key == "Tab") return (document.activeElement == next && !skip.hidden ? skip : next).focus();
+  if (e.key == "Escape" || (document.activeElement == skip && ["Enter", " "].includes(e.key))) return finish();
+  if (!e.repeat) go(step + (e.key == "ArrowLeft" ? -1 : 1));
+}
+function finish() {
+  if (!tour) return; const old = tour; tour = null; kept.set("fml-tour", "seen"); removeEventListener("keydown", onKey, true); removeEventListener("resize", place); removeEventListener("scroll", place, true);
+  old.classList.add("end"); setTimeout(() => old.remove(), calm ? 0 : 300); shrinkSoon();
+}
+function start() {
+  if (tour) return; clearTimeout(keyTimer); tour = document.createElement("div"); tour.id = "tour"; tour.setAttribute("role", "dialog"); tour.setAttribute("aria-modal", "true"); tour.setAttribute("aria-labelledby", "tourH"); tour.setAttribute("aria-describedby", "tourP");
+  tour.innerHTML = '<div class="hole"></div><div class="arrow"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M20 8 5 24l15 16M6 24h37"/></svg></div><div class="say"></div>'; document.body.append(tour);
+  tour.onclick = (e) => (e.target.closest(".skip") ? finish() : go(step + 1));
+  addEventListener("keydown", onKey, true); addEventListener("resize", place); addEventListener("scroll", place, true); go(0);
+}
+$("again").onclick = () => { $("tab-map").click(); scrollTo(0, 0); start(); };
+// After the opening. Someone who arrives on another tab gets the tutorial when they open the map
+document.addEventListener("fml:ready", () => {
+  if (panel) return; if (kept.get("fml-tour")) return shrinkSoon();
+  if (!$("map-page").hidden) start(); else $("tab-map").addEventListener("click", start, { once: true });
+});
+}
