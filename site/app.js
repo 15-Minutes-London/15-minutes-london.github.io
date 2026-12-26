@@ -89,12 +89,16 @@ function reweigh(k, v) {
   S.w = next;
 }
 const care = (k) => S.k[k] ?? 5;
-function match(c, w) {
+// The points of each part: its weight, times how well the hexagon does on it
+function points(c, w) {
   const way = {}; if (S.useTransit) way.transit = fits(c.t, S.ft * 0.5, S.ft, S.ft * 1.3); if (S.useBike) way.bike = fits(c.b, S.fb * 0.5, S.fb, S.fb * 1.4); if (S.useWalk) way.walk = fits(c.w, S.fw * 0.5, S.fw, S.fw * 1.3);
   // Unless all must fit, being too far to walk costs nothing, and an easy walk counts as well as an easy ride
   const best = Math.max(0, ...Object.values(way)), value = (k) => (S.join == "all" ? way[k] : k == "walk" ? best : Math.max(way[k], way.walk ?? 0));
-  return w.rent * fits(c.rent || 1700, S.fr * 0.75, S.fr, S.fr * 1.15) + w.places * c.fm + Object.keys(way).reduce((t, k) => t + w[k] * value(k), 0);
+  const p = { rent: w.rent * fits(c.rent || 1700, S.fr * 0.75, S.fr, S.fr * 1.15), places: w.places * c.fm };
+  for (const k in way) p[k] = w[k] * value(k);
+  return p;
 }
+const match = (c, w) => Object.values(points(c, w)).reduce((t, v) => t + v, 0);
 function measure() {
   const w = wants(), share = weights(), cares = w.reduce((t, k) => t + care(k), 0);
   for (const c of D.cells) {
@@ -430,17 +434,50 @@ const COL = ["Area", "Room estimate", "Cycling", "Transit", "Walking", "Direct l
 function rowOf(name, C, now) {
   const count = {}; C.forEach((c) => c.l.forEach((l) => { const k = l[1] + "|" + l[0]; count[k] = (count[k] || 0) + 1; }));
   const lines = Object.keys(count).filter((k) => count[k] >= C.length / 2).map((k) => lineName([k.slice(2), +k[0]])).sort((a, b) => a.startsWith("Bus") - b.startsWith("Bus")), r = C.filter((c) => c.rent).map((c) => c.rent), nb = "\u00a0min";
-  return { Area: name, "Room estimate": r.length ? money(Math.round(mean(r) / 5) * 5) : "No data", Cycling: Math.round(mean(C.map((c) => c.b))) + nb, Transit: Math.round(mean(C.map((c) => c.t))) + nb, Walking: footText(Math.round(mean(C.map((c) => c.w)))) + nb, "Direct lines": lines.slice(0, 6).join(", ") + (lines.length > 6 ? ` and ${lines.length - 6} more` : "") || "Varies by street", "Your 15 minutes": wants().map((k) => `${label(k)} ${Math.round(mean(C.map((c) => have(c, k))))}`).join(", ") || "Nothing chosen", Match: String(Math.round(mean(C.map((c) => c.s)))), now, s: mean(C.map((c) => c.s)) };
+  return { Area: name, "Room estimate": r.length ? money(Math.round(mean(r) / 5) * 5) : "No data", Cycling: Math.round(mean(C.map((c) => c.b))) + nb, Transit: Math.round(mean(C.map((c) => c.t))) + nb, Walking: footText(Math.round(mean(C.map((c) => c.w)))) + nb, "Direct lines": lines.slice(0, 6).join(", ") + (lines.length > 6 ? ` and ${lines.length - 6} more` : "") || "Varies by street", "Your 15 minutes": wants().map((k) => `${label(k)} ${Math.round(mean(C.map((c) => have(c, k))))}`).join(", ") || "Nothing chosen", Match: String(Math.round(mean(C.map((c) => c.s)))), now, s: mean(C.map((c) => c.s)), cells: C };
+}
+// Whole numbers that add up to the total, and none above its cap
+function whole(parts, total, cap = {}) {
+  const out = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.floor(v + 1e-9)])); let left = total - Object.values(out).reduce((t, v) => t + v, 0);
+  for (const k of Object.keys(parts).sort((a, b) => parts[b] - Math.floor(parts[b] + 1e-9) - (parts[a] - Math.floor(parts[a] + 1e-9)))) if (left > 0 && out[k] < (cap[k] ?? 1e9)) { out[k]++; left--; }
+  return out;
+}
+/* Where the match of an area comes from. Each part is a bar as long as its weight, filled with the points it got */
+const WHY = new Set(), PART = { rent: ["Rent", "var(--red)"], bike: ["Cycling", "var(--bike)"], transit: ["Transit", "var(--transit)"], walk: ["Walking", "var(--foot)"], places: ["My places", "var(--main)"] };
+function whyRow(r) {
+  const w = weights(), keys = Object.keys(PART).filter((k) => ON[k]() && w[k] > 0.5).sort((a, b) => w[b] - w[a]), got = Object.fromEntries(keys.map((k) => [k, mean(r.cells.map((c) => points(c, w)[k]))]));
+  const max = whole(Object.fromEntries(keys.map((k) => [k, w[k]])), 100), pts = whole(got, +r.Match, max), most = Math.max(...keys.map((k) => max[k]));
+  const min = (f) => Math.round(mean(r.cells.map(f))), all = r.cells.every((c) => c.fm > 0.999);
+  const says = { rent: () => `${r["Room estimate"]}, your limit is ${money(S.fr)}`, bike: () => `${min((c) => c.b)} min, your limit is ${S.fb}`, transit: () => `${min((c) => c.t)} min, your limit is ${S.ft}`, walk: () => `${min((c) => c.w)} min, your limit is ${S.fw}`, places: () => (all ? `Everything you asked for within ${S.walk} minutes` : `Some of what you asked for is missing within ${S.walk} minutes`) };
+  const icon = (k) => (k == "rent" ? "<b>£</b>" : `<svg viewBox="0 0 24 24" aria-hidden="true">${document.querySelector(`#${{ bike: "d-bike", transit: "d-transit", walk: "d-walk", places: "d-city" }[k]} summary svg`).innerHTML}</svg>`);
+  const lost = [...keys].sort((a, b) => max[b] - pts[b] - (max[a] - pts[a]))[0], first = keys.filter((k) => max[k] == most).map((k) => PART[k][0].toLowerCase()), names = first.length > 1 ? first.slice(0, -1).join(", ") + " and " + first.at(-1) : first[0];
+  const text = `You gave the most weight to <b>${names}</b>${first.length > 1 ? "" : `, and it gets ${pts[keys[0]]} of its ${max[keys[0]]} points here`}. ${max[lost] - pts[lost] > 0 && lost == keys[0] && first.length == 1 ? "That is also where it loses the most." : max[lost] - pts[lost] > 0 ? `This area loses the most on <b>${PART[lost][0].toLowerCase()}</b>, ${max[lost] - pts[lost]} ${max[lost] - pts[lost] == 1 ? "point" : "points"}.` : "It loses no points."}`;
+  return `<tr class="whyrow" data-why="${esc(r.Area)}"><td colspan="${COL.length}"><div class="whyin"><p>${text}</p>
+<div class="whybar" role="img" aria-label="${r.Match} points out of 100">${keys.map((k) => `<i style="flex:${max[k]} 1 0;--c:${PART[k][1]};--f:${(100 * pts[k]) / max[k]}%"></i>`).join("")}</div><p class="whysum"><b>${r.Match}</b> points out of 100</p>
+<ul>${keys.map((k) => `<li style="--c:${PART[k][1]}"><span class="whyicon">${icon(k)}</span><span class="whytext"><b>${PART[k][0]}</b><small>${says[k]()}</small></span><span class="whytrack"><i style="width:${(100 * max[k]) / most}%;--f:${(100 * pts[k]) / max[k]}%"></i></span><span class="whypts"><b>${pts[k]}</b> of ${max[k]}</span></li>`).join("")}</ul>
+<p class="whynote">Longer bars weigh more for you. The solid part is what the area earned: full points well inside your limit, about 60% right at it.${S.useWalk && S.join != "all" ? " Your easiest way to travel also counts for walking." : ""} <button type="button" data-tune>Change the weights</button></p></div></td></tr>`;
+}
+// Opening or closing one: the rows below slide, and the page is laid out only once
+function disaggregate(area) {
+  const button = (a) => [...$("rows").querySelectorAll("[data-m]")].find((b) => b.dataset.m == a), row = button(area).closest("tr"), open = !WHY.has(area), below = () => { const all = [...$("rows").children]; return [...all.slice(all.indexOf(row) + 2), $("more")]; };
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, time = { duration: 260, easing: "cubic-bezier(.2,.8,.3,1)", fill: "both" }, b = button(area);
+  const name = () => { b.setAttribute("aria-expanded", open); b.dataset.tip = open ? "Back to the short view" : "Disaggregate the results"; };
+  if (open) { WHY.add(area); row.insertAdjacentHTML("afterend", whyRow(rows.find((r) => r.Area == area))); } else WHY.delete(area);
+  name(); const box = row.nextElementSibling, h = box.offsetHeight; if (calm) return open || box.remove();
+  const runs = below().map((e) => e.animate({ transform: open ? [`translateY(${-h}px)`, "translateY(0)"] : ["translateY(0)", `translateY(${-h}px)`] }, time));
+  runs.push(box.firstElementChild.animate({ clipPath: open ? ["inset(0 0 100% 0 round 14px)", "inset(0 0 0 0 round 14px)"] : ["inset(0 0 0 0 round 14px)", "inset(0 0 100% 0 round 14px)"] }, time));
+  setTimeout(() => { if (!open) box.remove(); runs.forEach((r) => r.cancel()); }, 270);
 }
 function rank() {
   const g = {}; D.cells.filter((c) => c.ok).forEach((c) => (g[c.area] ??= []).push(c));
   rows = Object.entries(g).map(([a, C]) => rowOf(a, C)).sort((a, b) => b.s - a.s);
   const shown = rows.slice(0, showAll ? 999 : 12);
-  $("rows").innerHTML = shown.map((r) => `<tr${r.now ? ' class="now"' : !only() && r.Area == BEST?.area ? ' class="best"' : ""}>${COL.map((k) => `<td data-l="${k}">${k == "Area" && !r.now ? `<button data-a="${esc(r[k])}">${esc(r[k])}</button>` : esc(r[k])}</td>`).join("")}</tr>`).join("") || '<tr><td colspan="8">No area fits all of this. Raise your rent or a travel time, or let one thing be missing.</td></tr>';
+  $("rows").innerHTML = shown.map((r) => `<tr${r.now ? ' class="now"' : !only() && r.Area == BEST?.area ? ' class="best"' : ""}>${COL.map((k) => `<td data-l="${k}">${k == "Area" && !r.now ? `<button data-a="${esc(r[k])}">${esc(r[k])}</button>` : k == "Match" ? `<button type="button" data-m="${esc(r.Area)}" aria-expanded="${WHY.has(r.Area)}" aria-label="Match ${r[k]}, disaggregate the results" data-tip="${WHY.has(r.Area) ? "Back to the short view" : "Disaggregate the results"}">${r[k]}</button>` : esc(r[k])}</td>`).join("")}</tr>${WHY.has(r.Area) ? whyRow(r) : ""}`).join("") || '<tr><td colspan="8">No area fits all of this. Raise your rent or a travel time, or let one thing be missing.</td></tr>';
   $("rankh").textContent = rows.length ? `${rows.length} ${rows.length == 1 ? "area fits" : "areas fit"}, for ${goal()}` : "No area fits yet"; $("amth").textContent = `Within ${S.walk} minutes`;
   $("more").hidden = rows.length <= 12; $("more").textContent = showAll ? "Show the first 12" : `Show all ${rows.length}`;
 }
-$("rows").onclick = (e) => { const a = e.target.dataset.a; if (!a) return; pick = D.cells.filter((c) => c.area == a && c.ok).sort((x, y) => y.s - x.s)[0]; Z = { x: (px(pick.x) + px(T.lon)) / 2, y: (py(pick.y) + py(T.lat)) / 2, k: 2.6 }; view(); paint(); detail(); document.querySelector(".map").scrollIntoView({ block: "center" }); };
+$("rows").onclick = (e) => { const m = e.target.dataset.m; if (m) return disaggregate(m); if ("tune" in e.target.dataset) { if (!S.adv) { advanced(); draw(); } fold($("d-match"), true); return setTimeout(() => $("d-match").scrollIntoView({ block: "center", behavior: "smooth" }), 280); }
+  const a = e.target.dataset.a; if (!a) return; pick = D.cells.filter((c) => c.area == a && c.ok).sort((x, y) => y.s - x.s)[0]; Z = { x: (px(pick.x) + px(T.lon)) / 2, y: (py(pick.y) + py(T.lat)) / 2, k: 2.6 }; view(); paint(); detail(); document.querySelector(".map").scrollIntoView({ block: "center" }); };
 $("more").onclick = () => { showAll = !showAll; rank(); };
 
 /* Controls */
@@ -827,7 +864,7 @@ const pays = (() => {
   m.onpointerdown = $("over").onpointerdown = (e) => { p = [e.clientX, e.clientY, Z.x, Z.y]; moved = false; };
   addEventListener("pointermove", (e) => { if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (Math.hypot(dx, dy) > 6) moved = true; if (moved && (Z.k > 1.7 || e.pointerType == "mouse")) { Z.x = Math.max(-1300, Math.min(1300, p[2] - dx * unit)); Z.y = Math.max(-1200, Math.min(1200, p[3] - dy * unit)); view(); } });
   addEventListener("pointerup", () => (p = null)); addEventListener("hashchange", () => { const t = read(); if (named(t)) tab(named(t), true); else if (isUni(t)) { tab("map", true); if (t != S.uni || S.place) { S.uni = t; S.place = null; goTo(); } } });
-  addEventListener("claude:export", (e) => e.detail.setRows("#rows", rows.map(({ now, s, ...r }) => r)));
+  addEventListener("claude:export", (e) => e.detail.setRows("#rows", rows.map(({ now, s, cells, ...r }) => r)));
   pays.start(); setPeek();
   // The logo stays for two seconds, or until the map is ready
   setTimeout(() => { $("load").classList.add("done"); document.dispatchEvent(new Event("fml:ready")); }, Math.max(0, 2000 - performance.now()));

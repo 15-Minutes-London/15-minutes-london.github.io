@@ -13,11 +13,11 @@ function showTip(e, stay) {
   if (stay) tipTimer = setTimeout(() => showTip(null), stay);
 }
 addEventListener("pointerover", (e) => e.pointerType == "mouse" && showTip(e.target));
-addEventListener("pointerup", (e) => { if (e.pointerType == "mouse" || !e.target.closest) return; const b = e.target.closest("[data-tip]:not(#askOpen,#again)"), group = b?.parentElement, at = b && [...group.children].indexOf(b); setTimeout(() => showTip(group?.children[at], 5000), 60); });
+addEventListener("pointerup", (e) => { if (e.pointerType == "mouse" || !e.target.closest) return; const b = e.target.closest("[data-tip]:not(#askOpen,#again,[data-m])"), group = b?.parentElement, at = b && [...group.children].indexOf(b); setTimeout(() => showTip(group?.children[at], 5000), 60); });
 addEventListener("focusin", (e) => e.target.matches(":focus-visible") && showTip(e.target)); addEventListener("focusout", () => showTip(null));
 addEventListener("scroll", () => showTip(null), true); addEventListener("keydown", (e) => e.key == "Escape" && showTip(null));
 
-$("askOpen").addEventListener("click", () => showTip(null));
+$("askOpen").addEventListener("click", () => showTip(null)); $("rows").addEventListener("click", () => showTip(null));
 
 /* The survey button pulses every ten seconds until it is pressed once. After the mouse passes over it, it waits thirty */
 const find = $("askOpen"); let findTimer;
