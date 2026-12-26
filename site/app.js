@@ -69,8 +69,10 @@ const WAYS = { useBike: (c) => c.b <= S.fb, useTransit: (c) => c.t <= S.ft && (!
 const used = () => Object.keys(WAYS).filter((k) => S[k]);
 // One result per way in use. With none in use the trip does not matter
 const tripFits = (ok) => !ok.length || (S.join == "all" ? ok.every(Boolean) : ok.some(Boolean));
-// 1 when comfortably inside a limit, 0.6 right at the limit, 0 a little beyond it
-const fits = (v, easy, limit, end) => (v <= easy ? 1 : v <= limit ? 1 - (0.4 * (v - easy)) / (limit - easy) : 0.6 * clamp((end - v) / (end - limit)));
+// Share of the points an area keeps for a rent or a time: a log-logistic curve on value / limit.
+// PASS is what a value right at the limit earns. STEEP is how fast the points fall around it: when the value rises 1%, the odds fall about 10%
+const PASS = 0.8, STEEP = 10;
+const fits = (value, limit) => 1 / (1 + ((1 - PASS) / PASS) * (value / limit) ** STEEP);
 // Overall match, out of 100. The person sets the weights under Match settings
 const USUAL = START.w;
 // Which rent stands for an area: button, name in the card, meaning, value
@@ -91,10 +93,10 @@ function reweigh(k, v) {
 const care = (k) => S.k[k] ?? 5;
 // The points of each part: its weight, times how well the hexagon does on it
 function points(c, w) {
-  const way = {}; if (S.useTransit) way.transit = fits(c.t, S.ft * 0.5, S.ft, S.ft * 1.3); if (S.useBike) way.bike = fits(c.b, S.fb * 0.5, S.fb, S.fb * 1.4); if (S.useWalk) way.walk = fits(c.w, S.fw * 0.5, S.fw, S.fw * 1.3);
+  const way = {}; if (S.useTransit) way.transit = fits(c.t, S.ft); if (S.useBike) way.bike = fits(c.b, S.fb); if (S.useWalk) way.walk = fits(c.w, S.fw);
   // Unless all must fit, being too far to walk costs nothing, and an easy walk counts as well as an easy ride
   const best = Math.max(0, ...Object.values(way)), value = (k) => (S.join == "all" ? way[k] : k == "walk" ? best : Math.max(way[k], way.walk ?? 0));
-  const p = { rent: w.rent * fits(c.rent || 1700, S.fr * 0.75, S.fr, S.fr * 1.15), places: w.places * c.fm };
+  const p = { rent: w.rent * fits(c.rent || 1700, S.fr), places: w.places * c.fm };
   for (const k in way) p[k] = w[k] * value(k);
   return p;
 }
@@ -115,7 +117,7 @@ function measure() {
 }
 // What the colours show: label, value, best end, worst end, three tick labels
 const MODES = {
-  match: ["Overall match", (c) => c.s, 95, 35, ["Best", "", "Weakest"]],
+  match: ["Overall match", (c) => c.s, 95, 60, ["Best", "", "Weakest"]],
   bike: ["Cycling time", (c) => c.b, 5, 40, ["5 min", "20", "40 or more"]],
   transit: ["Transit time", (c) => c.t, 10, 60, ["10 min", "35", "60 or more"]],
   walk: ["Walking time", (c) => c.w, 5, 60, ["5 min", "30", "60 or more"]],
@@ -455,7 +457,7 @@ function whyRow(r) {
   return `<tr class="whyrow" data-why="${esc(r.Area)}"><td colspan="${COL.length}"><div class="whyin"><p>${text}</p>
 <div class="whybar" role="img" aria-label="${r.Match} points out of 100">${keys.map((k) => `<i style="flex:${max[k]} 1 0;--c:${PART[k][1]};--f:${(100 * pts[k]) / max[k]}%"></i>`).join("")}</div><p class="whysum"><b>${r.Match}</b> points out of 100</p>
 <ul>${keys.map((k) => `<li style="--c:${PART[k][1]}"><span class="whyicon">${icon(k)}</span><span class="whytext"><b>${PART[k][0]}</b><small>${says[k]()}</small></span><span class="whytrack"><i style="width:${(100 * max[k]) / most}%;--f:${(100 * pts[k]) / max[k]}%"></i></span><span class="whypts"><b>${pts[k]}</b> of ${max[k]}</span></li>`).join("")}</ul>
-<p class="whynote">Longer bars weigh more for you. The solid part is what the area earned: full points well inside your limit, about 60% right at it.${S.useWalk && S.join != "all" ? " Your easiest way to travel also counts for walking." : ""} <button type="button" data-tune>Change the weights</button></p></div></td></tr>`;
+<p class="whynote">Longer bars weigh more for you. The solid part is what the area earned: nearly all the points well inside your limit, 80% right at it, and half about 15% over it.${S.useWalk && S.join != "all" ? " Your easiest way to travel also counts for walking." : ""} <button type="button" data-tune>Change the weights</button></p></div></td></tr>`;
 }
 // Opening or closing one: the rows below slide, and the page is laid out only once
 function disaggregate(area) {

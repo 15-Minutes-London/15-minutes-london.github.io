@@ -112,6 +112,14 @@ function start() {
 }
 // The book in the corner plays it again from the beginning, with the dropdowns closed. The person's own choices stay
 $("again").onclick = () => { showTip(null); $("tab-map").click(); document.querySelectorAll("details.card[open]").forEach((d) => (d.open = false)); scrollTo(0, 0); start(); };
+/* Start from zero, in How it works. The first press asks, the second one forgets everything except fml-mine, which knows the entries of What I pay that are theirs */
+const reset = $("reset"); let resetTimer;
+reset.onclick = () => {
+  if (!reset.classList.contains("sure")) { reset.classList.add("sure"); reset.textContent = "Press again to restart"; resetTimer = setTimeout(() => { reset.classList.remove("sure"); reset.textContent = "Restart the site"; }, 5000); return; }
+  clearTimeout(resetTimer);
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("fml-") && k != "fml-mine") localStorage.removeItem(k); } catch {}
+  history.replaceState(null, "", location.pathname + location.search); location.reload();
+};
 // After the opening. Someone who arrives on another tab gets the tutorial when they open the map
 document.addEventListener("fml:ready", () => {
   pulseIn(10);
