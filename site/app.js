@@ -139,10 +139,10 @@ const BASES = {
   amenities: ["Amenities", '<path d="M0 0h60v38H0z" fill="var(--land)"/><g fill="var(--panel)" stroke="var(--red)" stroke-width="2"><circle cx="13" cy="13" r="8"/><circle cx="34" cy="25" r="8"/><circle cx="50" cy="10" r="6"/></g><g fill="var(--main)"><circle cx="13" cy="13" r="3"/><circle cx="34" cy="25" r="3"/><circle cx="50" cy="10" r="2.500"/></g>'],
   rail: ["Rail", '<path d="M0 0h60v38H0z" fill="var(--land)"/><g fill="none" stroke-width="4"><path d="M0 10h26l14 16h20" stroke="#dc241f"/><path d="M10 38V22l16-12h34" stroke="#0098d8"/><path d="M0 30h24L48 0" stroke="#007d32"/></g><circle cx="26" cy="10" r="4" fill="#fff" stroke="#222" stroke-width="2"/>'],
 };
-// From the bottom up: parks, water, streets, rail lines, and the hexagons in front of them all
+// From the bottom up: parks, water, streets, the hexagons, and in the Rail view its lines
 function base() {
   const line = (d, c, w, x = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" ${x}/>`, minor = path(B.roads.minor), main = path(B.roads.main), water = path(B.water, 1) + path(B.holes, 1);
-  $("map").innerHTML = `<path d="${path(B.green, 1)}" fill="var(--park)"/><g pointer-events="none"><path d="${water}" fill="var(--sea)" fill-rule="evenodd"/>${line(path(B.canals), "var(--sea)", 3)}<g id="roads">${line(minor, "var(--edge)", 2.6, 'opacity=".5"')}${line(main, "var(--edge)", 4, 'opacity=".6"')}${line(minor, "var(--road)", 1.4, 'opacity=".9"')}${line(main, "var(--road)", 2.4)}</g><g id="lines"></g></g><g id="hx">${D.cells.map((c) => `<polygon class="hx" data-i="${c.i}" points="${hex(c)}"/>`).join("")}</g><polygon id="bestHex"/>`;
+  $("map").innerHTML = `<path d="${path(B.green, 1)}" fill="var(--park)"/><g pointer-events="none"><path d="${water}" fill="var(--sea)" fill-rule="evenodd"/>${line(path(B.canals), "var(--sea)", 3)}<g id="roads">${line(minor, "var(--edge)", 2.6, 'opacity=".5"')}${line(main, "var(--edge)", 4, 'opacity=".6"')}${line(minor, "var(--road)", 1.4, 'opacity=".9"')}${line(main, "var(--road)", 2.4)}</g></g><g id="hx">${D.cells.map((c) => `<polygon class="hx" data-i="${c.i}" points="${hex(c)}"/>`).join("")}</g><polygon id="bestHex"/><g id="lines" pointer-events="none"></g>`;
   $("over").innerHTML = '<g id="route"></g><g id="dots"></g><g id="labels"></g><g id="houses"></g><g id="tags"></g>';
   $("hx").onclick = (e) => { const i = e.target.dataset.i; if (i && !moved) { hall = null; pick = D.cells[i]; paint(); detail(); view(); } };
   $("over").onclick = (e) => { const h = e.target.closest(".hall"); if (h && !moved) showHall(+h.dataset.h); };
@@ -314,7 +314,7 @@ function paint() {
   $("ticks").innerHTML = shown()[4].map((t) => `<span>${t}</span>`).join("");
   $("oTransit").checked = S.only.transit; $("oBike").checked = S.only.bike;
   $("scenes").hidden = S.mode != "score"; for (const b of $("scenes").children) b.setAttribute("aria-pressed", b.dataset.s == scene());
-  $("count").innerHTML = scene() ? `<b>${SCENE[S.scene][0]}</b>, whatever the rent or the trip. <span class="more">Each dot is a ${SCENE[S.scene][1]}. Zoom in to read the scores.</span>` : only() ? `<b>${S.only.transit && S.only.bike ? "Fastest trip" : S.only.bike ? "Cycling time" : "Transit time"}</b>, whatever the rent or the places.` : n ? `<b>${names.size}</b> ${names.size == 1 ? "area fits" : "areas fit"}. ${half + few ? `<span class="more">Paler hexagons also fit your trip and rent, but ${[half ? `${half} ${half == 1 ? "misses" : "miss"} a place you chose` : "", few ? `${few} ${few == 1 ? "has" : "have"} few homes` : ""].filter(Boolean).join(" and ")}.</span>` : pick ? "" : "Tap a bright hexagon to look closer."}` : half + few ? lacking() : "Nothing fits yet. Try a higher rent or a longer trip.";
+  $("count").innerHTML = scene() ? `<b>${SCENE[S.scene][0]}</b>, whatever the rent or the trip. <span class="more">Each dot is a ${SCENE[S.scene][1]}. Zoom in to read the scores.</span>` : only() ? `<b>${S.only.transit && S.only.bike ? "Fastest trip" : S.only.bike ? "Cycling time" : "Transit time"}</b>, whatever the rent or the places.` : n ? `<b>${names.size}</b> ${names.size == 1 ? "area fits" : "areas fit"}. ${half + few ? `<span class="more">Paler hexagons also fit your trip and rent, but ${[half ? `${half} ${half == 1 ? "misses" : "miss"} a place you chose` : "", few ? `${few} ${few == 1 ? "has" : "have"} few homes` : ""].filter(Boolean).join(" and ")}.</span>` : pick ? "" : '<span class="more">Tap a bright hexagon to look closer.</span>'}` : half + few ? lacking() : "Nothing fits yet. Try a higher rent or a longer trip.";
 }
 
 // When the trip and the rent fit somewhere but the places do not, say which place is missing and the most there is
@@ -486,10 +486,29 @@ $("scenes").onclick = async (e) => { const k = e.target.dataset.s; if (!k) retur
 $("mode").onchange = () => { S.mode = $("mode").value; S.only = { transit: false, bike: false }; S.scene = ""; draw(); view(); };
 // Travel time alone: every hexagon keeps its full colour, whatever the rent
 for (const [id, k] of [["oTransit", "transit"], ["oBike", "bike"]]) $(id).onchange = () => { S.only = { ...S.only, [k]: $(id).checked }; S.mode = S.only.transit && S.only.bike ? "fastest" : S.only.transit ? "transit" : S.only.bike ? "bike" : "match"; S.scene = ""; draw(); view(); };
-$("toCity").onclick = () => { $("d-city").open = true; $("d-city").querySelector("summary").focus({ preventScroll: true }); setTimeout(() => $("d-city").scrollIntoView({ block: "nearest", behavior: "smooth" }), 280); };
+/* Dropdowns. The page is laid out once, in its final shape. Then the cards only slide and uncover, which stays smooth in every browser.
+   What is below them, on a phone the map, takes its new place at once, behind the cards */
+let folding = null;
+function fold(card, open) {
+  folding?.(); const side = document.querySelector(".side"), shut = open ? [...side.querySelectorAll("details.card[open]")].filter((d) => d != card) : [card];
+  const movers = [...side.children].filter((e) => e.offsetParent), top = (e) => e.getBoundingClientRect().top;
+  const before = movers.map(top), tall = new Map([card, ...shut].map((d) => [d, d.offsetHeight]));
+  if (open) card.open = true;
+  // A closing card already takes the height of its title, while its content is still seen below it
+  for (const d of shut) { d.classList.add("shutting"); d.style.height = d.firstElementChild.offsetHeight + "px"; }
+  const runs = [], play = (e, property, from, to) => runs.push(e.animate({ [property]: [from, to] }, { duration: 260, easing: "cubic-bezier(.2,.8,.3,1)", fill: "both" })), cut = (v) => `inset(0 0 ${v}px 0 round 20px)`;
+  folding = () => { folding = null; for (const r of runs) r.cancel(); for (const d of shut) { d.open = false; d.style.height = ""; d.classList.remove("shutting"); } };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return folding();
+  const now = movers.map(top); movers.forEach((e, i) => { if (Math.abs(before[i] - now[i]) > 0.5 && Math.min(before[i], now[i]) < innerHeight) play(e, "transform", `translateY(${before[i] - now[i]}px)`, "translateY(0)"); });
+  if (open) play(card, "clipPath", cut(card.offsetHeight - tall.get(card)), cut(0));
+  for (const d of shut) play(d, "clipPath", cut(d.offsetHeight - tall.get(d)), cut(0));
+  const mine = folding, done = () => folding == mine && mine(); Promise.all(runs.map((r) => r.finished)).then(done, () => {}); setTimeout(done, 600);
+}
+for (const d of document.querySelectorAll("details.card")) { d.removeAttribute("name"); d.firstElementChild.onclick = (e) => { e.preventDefault(); folding?.(); fold(d, !d.open); }; }
+$("toCity").onclick = () => { fold($("d-city"), true); $("d-city").querySelector("summary").focus({ preventScroll: true }); setTimeout(() => $("d-city").scrollIntoView({ block: "nearest", behavior: "smooth" }), 280); };
 // Opening or changing a way to travel also draws that trip for the selected hexagon
 const drawTrip = (k) => { S.show = k; store.set("fml-last-5", S); if (pick) detail(); };
-for (const [id, k] of [["d-bike", "bike"], ["d-transit", "transit"], ["d-walk", "walk"]]) $(id).ontoggle = () => $(id).open && drawTrip(k);
+for (const [id, k] of [["d-bike", "bike"], ["d-transit", "transit"], ["d-walk", "walk"]]) $(id).ontoggle = () => $(id).open && setTimeout(() => $(id).open && drawTrip(k), 300);
 for (const i of ["fb", "ft", "fr", "fw"]) $(i).oninput = () => { S[i] = +$(i).value; draw(); };
 for (const i of ["fd", "fe", "fm", "useBike", "useTransit", "useWalk"]) $(i).onchange = () => { S[i] = $(i).checked; if (i == "useBike" || i == "fe") S.show = "bike"; if (i == "useTransit" || i == "fd") S.show = "transit"; if (i == "useWalk") S.show = S.useWalk ? "walk" : "transit"; draw(); };
 // The explanation of the four rents opens by passing over it, with the keyboard or with a tap
@@ -578,7 +597,7 @@ function turn(way) {
 function survey() {
   const box = $("survey"), last = Q.at == 2;
   const body = [
-    () => `<h2 id="askH">What rent are you looking for?</h2><p class="hint">A month, for a room in a shared home, bills included.</p><output class="big">${money(Q.fr)}</output><input type="range" class="wide" data-r="fr" min="650" max="2100" step="10" value="${Q.fr}" aria-label="Rent a month">`,
+    () => `<h2 id="askH">What rent are you looking for?</h2><p class="hint">A month, for a room in a shared home, bills included.</p><output class="big">${money(Q.fr)}</output><input type="range" class="wide" data-r="fr" min="650" max="2100" step="10" value="${Q.fr}" style="--p:${(Q.fr - 650) / 1450}" aria-label="Rent a month">`,
     () => `<h2 id="askH">How long to get to ${esc(goal())}?</h2><p class="hint">Tick what you would use. Grey ones are not counted.</p>${Object.entries(ASK).map(([k, [name, v]]) => `<div class="way${Q[k] ? "" : " grey"}" data-way="${k}"><label><input type="checkbox" data-w="${k}"${Q[k] ? " checked" : ""}>${name}</label><output>${Q[k] ? Q[v] + " min" : "Not counted"}</output><input type="range" data-r="${v}" data-of="${k}" min="${$(v).min}" max="${$(v).max}" value="${Q[v]}" style="--p:${(Q[v] - $(v).min) / ($(v).max - $(v).min)}" aria-label="${name}, minutes at most"></div>`).join("")}`,
     () => `<h2 id="askH">What do you value around your home?</h2><p class="hint">Choose what you care about most, and how many within ${S.walk} minutes on foot.</p><div class="pick">${Object.entries(GROUPS).map(([name, kinds]) => `<h3>${name}</h3><div>${kinds.map(item).join("")}</div>`).join("")}</div>`,
   ][Q.at]();
@@ -591,12 +610,14 @@ $("askOpen").onclick = () => {
 $("survey").oninput = (e) => {
   const { r, of, w } = e.target.dataset, row = e.target.closest(".way");
   if (w) { Q[w] = e.target.checked; survey(); $("survey").querySelector(`[data-w="${w}"]`).focus(); return; }
-  if (!r) return; Q[r] = +e.target.value;
+  if (!r) return; Q[r] = +e.target.value; e.target.style.setProperty("--p", (Q[r] - e.target.min) / (e.target.max - e.target.min));
   // Moving a grey slider also ticks it
-  if (row) { Q[of] = true; e.target.style.setProperty("--p", (Q[r] - e.target.min) / (e.target.max - e.target.min)); row.classList.remove("grey"); row.querySelector("[data-w]").checked = true; row.querySelector("output").textContent = Q[r] + " min"; } else $("survey").querySelector(".big").textContent = money(Q[r]);
+  if (row) { Q[of] = true; row.classList.remove("grey"); row.querySelector("[data-w]").checked = true; row.querySelector("output").textContent = Q[r] + " min"; } else $("survey").querySelector(".big").textContent = money(Q[r]);
 };
+// A press that starts on a slider and ends outside the box is not a press outside
+let outside = false; $("survey").onpointerdown = (e) => { outside = e.target == $("survey"); };
 $("survey").onclick = (e) => {
-  if (e.target == $("survey")) return $("survey").close();
+  if (e.target == $("survey")) return outside && $("survey").close();
   const { go, k, d } = e.target.dataset;
   if (k) { count(k, +d); return $("survey").querySelector(`[data-k="${k}"][data-d="${d}"]`).focus({ preventScroll: true }); }
   if (go == "close") return $("survey").close();
@@ -645,7 +666,24 @@ const showRamp = () => { const now = document.documentElement.dataset.ramp || "s
 $("ramps").onclick = (e) => { const k = e.target.dataset.ramp; if (!k) return; document.documentElement.dataset.ramp = k; try { localStorage.setItem("fml-ramp", k); } catch {} showRamp(); $("ramps").querySelector(`[data-ramp="${k}"]`).focus(); };
 showRamp();
 const showLook = () => $("look").setAttribute("aria-checked", document.documentElement.dataset.look == "dark");
-$("look").onclick = () => { const e = document.documentElement; if (e.dataset.look == "dark") delete e.dataset.look; else e.dataset.look = "dark"; try { localStorage.setItem("fml-look", e.dataset.look || "light"); } catch {} showLook(); view(); };
+$("look").onclick = () => {
+  const page = document.documentElement, change = () => { if (page.dataset.look == "dark") delete page.dataset.look; else page.dataset.look = "dark"; showLook(); view(); };
+  try { localStorage.setItem("fml-look", page.dataset.look == "dark" ? "light" : "dark"); } catch {}
+  $("look").classList.add("moved");
+  document.getElementById("band")?.remove();
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+  $("look").classList.add("veiled"); setTimeout(() => $("look").classList.remove("veiled"), 1900);
+  // The band is part of the new look, right behind the edge that uncovers it. Into the dark it goes from the top left corner to the bottom right, and back the other way. x is where the diagonal meets the top edge
+  const dark = page.dataset.look != "dark", time = { duration: 1000, easing: "ease-in-out", fill: "both" }, band = document.createElement("div"); band.id = "band";
+  band.innerHTML = `<svg viewBox="0 0 640 360" preserveAspectRatio="none" aria-hidden="true"><g>${["#7a1f4b", "#c8475a", "#f0955c", "#f5c800"].map((c, i) => { const x = (i - 2) * 30; return `<path d="M${x + 640}-360H${x + 670.5}L${x - 609.5} 360H${x - 640}z" fill="${c}"/>`; }).join("")}</g></svg>`;
+  const left = (x) => `polygon(-300% -100%, ${(x + 640) / 6.4}% -100%, ${(x - 640) / 6.4}% 100%, -300% 100%)`, right = (x) => `polygon(${(x + 640) / 6.4}% -100%, 500% -100%, 500% 100%, ${(x - 640) / 6.4}% 100%)`, ends = dark ? [-90, 1370] : [1370, -90];
+  const veil = document.startViewTransition(() => { change(); document.body.append(band); });
+  veil.ready.then(() => {
+    page.animate({ clipPath: ends.map((x) => (dark ? left(x + 60) : right(x - 60))) }, { ...time, pseudoElement: "::view-transition-new(root)" });
+    band.querySelector("g").animate({ transform: ends.map((x) => `translate(${x}px, 0)`) }, time);
+  }).catch(() => {});
+  veil.finished.catch(() => {}).then(() => band.remove());
+};
 showLook();
 
 /* Tabs */

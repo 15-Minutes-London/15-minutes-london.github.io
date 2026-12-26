@@ -17,6 +17,10 @@
   --tag: #e63b2e;                          /* name tag of the university or address on the map */
   --tagink: #fffaee;                       /* its text and outline */
 
+  --bike: #f2bb05;                         /* sliders of cycling, transit and walking in Find your Home */
+  --transit: light-dark(#6e0e0a, #d9716b);
+  --foot: light-dark(#124e78, #6aaeda);
+
   /* 3. Page */
   --bg: light-dark(#f8f0dc, #18221a);      /* page background */
   --panel: light-dark(#fffaee, #223026);   /* cards */

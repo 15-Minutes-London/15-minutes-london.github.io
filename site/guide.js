@@ -45,6 +45,26 @@ function shrinkSoon(wait = 10000) {
 $("keySmall").onclick = () => { legend(true); $("keyOpen").focus({ preventScroll: true }); };
 $("keyOpen").onclick = () => { legend(false); kept.set("fml-key", "open"); $("keySmall").focus({ preventScroll: true }); };
 
+/* Student housing: ten seconds after the page opens, or after a press, only the house and the switch stay. The mouse opens it */
+const housing = $("hallSwitch"); let housingTimer;
+function housingIn() { clearTimeout(housingTimer); housing.classList.remove("small"); if (!panel) housingTimer = setTimeout(() => housing.classList.add("small"), 10000); }
+housing.addEventListener("click", housingIn);
+
+/* The note about the areas: whole for fifteen seconds, then only the number. The mouse, or a tap, opens it for fifteen more */
+const areas = $("tip"); let areasTimer;
+function note(small) {
+  clearTimeout(areasTimer); if (small == areas.classList.contains("small")) return;
+  const text = $("count"), size = () => ({ width: areas.offsetWidth + "px", height: areas.offsetHeight + "px" }), from = size(); areas.classList.toggle("small", small); const to = size(); if (calm) return;
+  if (!small) text.style.width = text.offsetWidth + "px";
+  areas.animate([from, to], { duration: 320, easing: "cubic-bezier(.3,.9,.3,1)" }).onfinish = () => (text.style.width = "");
+}
+function noteIn(wait = 15000) { note(false); if (panel) return; areasTimer = setTimeout(() => (areas.matches(":hover") ? noteIn(3000) : note(true)), wait); }
+areas.addEventListener("pointerenter", (e) => e.pointerType == "mouse" && noteIn());
+areas.addEventListener("click", (e) => (e.target.id == "tipSmall" ? note(true) : areas.classList.contains("small") && noteIn()));
+
+// All three start counting when the page is ready, or when the tutorial ends
+function quiet() { shrinkSoon(); housingIn(); noteIn(); }
+
 /* Tutorial of the first visit. Each step: what to light up, and what to say */
 const STEPS = [
   [[], "Welcome to 15 minute London", "A platform to help you find your next ideal living space!", "For now, the default parameters are the creator's set, “Coffee and Cycling”."],
@@ -82,10 +102,10 @@ function onKey(e) {
 }
 function finish() {
   if (!tour) return; const old = tour; tour = null; kept.set("fml-tour", "seen"); removeEventListener("keydown", onKey, true); removeEventListener("resize", place); removeEventListener("scroll", place, true);
-  old.classList.add("end"); setTimeout(() => old.remove(), calm ? 0 : 300); shrinkSoon();
+  old.classList.add("end"); setTimeout(() => old.remove(), calm ? 0 : 300); quiet();
 }
 function start() {
-  if (tour) return; clearTimeout(keyTimer); tour = document.createElement("div"); tour.id = "tour"; tour.setAttribute("role", "dialog"); tour.setAttribute("aria-modal", "true"); tour.setAttribute("aria-labelledby", "tourH"); tour.setAttribute("aria-describedby", "tourP tourS");
+  if (tour) return; for (const t of [keyTimer, housingTimer, areasTimer]) clearTimeout(t); housing.classList.remove("small"); areas.classList.remove("small"); tour = document.createElement("div"); tour.id = "tour"; tour.setAttribute("role", "dialog"); tour.setAttribute("aria-modal", "true"); tour.setAttribute("aria-labelledby", "tourH"); tour.setAttribute("aria-describedby", "tourP tourS");
   tour.innerHTML = '<div class="hole"></div><div class="arrow"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M20 8 5 24l15 16M6 24h37"/></svg></div><div class="say"></div>'; document.body.append(tour);
   tour.onclick = (e) => (e.target.closest(".skip") ? finish() : go(step + 1));
   addEventListener("keydown", onKey, true); addEventListener("resize", place); addEventListener("scroll", place, true); go(0);
@@ -94,9 +114,8 @@ function start() {
 $("again").onclick = () => { showTip(null); $("tab-map").click(); document.querySelectorAll("details.card[open]").forEach((d) => (d.open = false)); scrollTo(0, 0); start(); };
 // After the opening. Someone who arrives on another tab gets the tutorial when they open the map
 document.addEventListener("fml:ready", () => {
-  // The tutorial button keeps its word for a minute, and then only the book stays
-  setTimeout(() => $("again").classList.add("small"), 60000); pulseIn(10);
-  if (panel) return; if (kept.get("fml-tour")) return shrinkSoon();
+  pulseIn(10);
+  if (panel) return; if (kept.get("fml-tour")) return quiet();
   if (!$("map-page").hidden) start(); else $("tab-map").addEventListener("click", start, { once: true });
 });
 }
